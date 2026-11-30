@@ -71,6 +71,7 @@ Resources:
                 - https://activity.university.neordinary.com
                 - http://localhost:5173
                 - https://dev.activity.university.neordinary.com
+                - https://dev.admin.university.neordinary.com
             ExposedHeaders:
               - ETag
               - x-amz-server-side-encryption

@@ -56,6 +56,7 @@ def validate_app_storage_contract() -> None:
         *expected_prod_origins,
         "http://localhost:5173",
         "https://dev.activity.university.neordinary.com",
+        "https://dev.admin.university.neordinary.com",
     ]
     expected_cors = {
         "CorsRules": [
