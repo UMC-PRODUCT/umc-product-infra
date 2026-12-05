@@ -37,6 +37,75 @@ data:
                 "version": "v0"
               }
             }
+          },
+          {
+            "kind": "AnnotationQuery",
+            "spec": {
+              "builtIn": false,
+              "enable": true,
+              "hide": false,
+              "iconColor": "red",
+              "name": "OOM kill",
+              "query": {
+                "datasource": {
+                  "name": "loki"
+                },
+                "group": "loki",
+                "kind": "DataQuery",
+                "spec": {
+                  "expr": "{service_name=\"host-journal\", unit=\"kernel\"} |~ \"Killed process|oom-kill:\"",
+                  "queryType": "range",
+                  "refId": "Anno"
+                },
+                "version": "v0"
+              }
+            }
+          },
+          {
+            "kind": "AnnotationQuery",
+            "spec": {
+              "builtIn": false,
+              "enable": true,
+              "hide": false,
+              "iconColor": "blue",
+              "name": "k3s 시작·종료",
+              "query": {
+                "datasource": {
+                  "name": "loki"
+                },
+                "group": "loki",
+                "kind": "DataQuery",
+                "spec": {
+                  "expr": "{service_name=\"host-journal\", unit=\"k3s.service\"} |~ \"^(Started|Stopped) |^k3s.service: (Failed with result|Main process exited)\"",
+                  "queryType": "range",
+                  "refId": "Anno"
+                },
+                "version": "v0"
+              }
+            }
+          },
+          {
+            "kind": "AnnotationQuery",
+            "spec": {
+              "builtIn": false,
+              "enable": true,
+              "hide": false,
+              "iconColor": "orange",
+              "name": "디스크 오류",
+              "query": {
+                "datasource": {
+                  "name": "loki"
+                },
+                "group": "loki",
+                "kind": "DataQuery",
+                "spec": {
+                  "expr": "{service_name=\"host-journal\", unit=\"kernel\"} |~ \"I/O error|EXT4-fs error|[Rr]emounting filesystem read-only|blk_update_request\" !~ \"dev (sr|fd|loop)[0-9]\"",
+                  "queryType": "range",
+                  "refId": "Anno"
+                },
+                "version": "v0"
+              }
+            }
           }
         ],
         "cursorSync": "Crosshair",
@@ -76,7 +145,7 @@ data:
                   "transformations": []
                 }
               },
-              "description": "호스트 전체 CPU 사용률. Node Exporter Host Metrics와 같은 쿼리다.",
+              "description": "노드 전체 CPU 사용률. 지금 값과 조회 구간 최대값을 함께 보인다. 튄 시점은 아래 추이 그래프에서 본다.",
               "id": 1,
               "links": [],
               "title": "CPU 사용률",
@@ -113,19 +182,20 @@ data:
                   },
                   "options": {
                     "colorMode": "value",
-                    "graphMode": "none",
+                    "graphMode": "area",
                     "justifyMode": "auto",
                     "orientation": "auto",
                     "percentChangeColorMode": "standard",
                     "reduceOptions": {
                       "calcs": [
-                        "lastNotNull"
+                        "lastNotNull",
+                        "max"
                       ],
                       "fields": "",
                       "values": false
                     },
                     "showPercentChange": false,
-                    "textMode": "auto",
+                    "textMode": "value_and_name",
                     "wideLayout": true
                   }
                 },
@@ -529,6 +599,128 @@ data:
               }
             }
           },
+          "panel-16": {
+            "kind": "Panel",
+            "spec": {
+              "data": {
+                "kind": "QueryGroup",
+                "spec": {
+                  "queries": [
+                    {
+                      "kind": "PanelQuery",
+                      "spec": {
+                        "hidden": false,
+                        "query": {
+                          "datasource": {
+                            "name": "prometheus"
+                          },
+                          "group": "prometheus",
+                          "kind": "DataQuery",
+                          "spec": {
+                            "editorMode": "code",
+                            "expr": "1 - avg(rate(node_cpu_seconds_total{job=\"node-exporter\", os=\"linux\", mode=\"idle\"}[$__rate_interval]))",
+                            "instant": false,
+                            "legendFormat": "CPU",
+                            "range": true
+                          },
+                          "version": "v0"
+                        },
+                        "refId": "A"
+                      }
+                    },
+                    {
+                      "kind": "PanelQuery",
+                      "spec": {
+                        "hidden": false,
+                        "query": {
+                          "datasource": {
+                            "name": "prometheus"
+                          },
+                          "group": "prometheus",
+                          "kind": "DataQuery",
+                          "spec": {
+                            "editorMode": "code",
+                            "expr": "1 - (node_memory_MemAvailable_bytes{job=\"node-exporter\", os=\"linux\"} / node_memory_MemTotal_bytes{job=\"node-exporter\", os=\"linux\"})",
+                            "instant": false,
+                            "legendFormat": "메모리",
+                            "range": true
+                          },
+                          "version": "v0"
+                        },
+                        "refId": "B"
+                      }
+                    }
+                  ],
+                  "queryOptions": {},
+                  "transformations": []
+                }
+              },
+              "description": "순간적으로 튄 사용률을 본다. 세로선은 OOM kill, k3s 시작·종료, 디스크 오류가 journal에 찍힌 시각이다. 상단 Annotations 토글로 끌 수 있다.",
+              "id": 16,
+              "links": [],
+              "title": "CPU·메모리 추이",
+              "vizConfig": {
+                "group": "timeseries",
+                "kind": "VizConfig",
+                "spec": {
+                  "fieldConfig": {
+                    "defaults": {
+                      "color": {
+                        "mode": "palette-classic"
+                      },
+                      "custom": {
+                        "drawStyle": "line",
+                        "fillOpacity": 10,
+                        "lineWidth": 1,
+                        "showPoints": "never",
+                        "spanNulls": false,
+                        "thresholdsStyle": {
+                          "mode": "dashed"
+                        }
+                      },
+                      "max": 1,
+                      "min": 0,
+                      "thresholds": {
+                        "mode": "absolute",
+                        "steps": [
+                          {
+                            "color": "transparent",
+                            "value": 0
+                          },
+                          {
+                            "color": "orange",
+                            "value": 0.8
+                          },
+                          {
+                            "color": "red",
+                            "value": 0.9
+                          }
+                        ]
+                      },
+                      "unit": "percentunit"
+                    },
+                    "overrides": []
+                  },
+                  "options": {
+                    "legend": {
+                      "calcs": [
+                        "mean",
+                        "max"
+                      ],
+                      "displayMode": "table",
+                      "placement": "right",
+                      "showLegend": true
+                    },
+                    "tooltip": {
+                      "mode": "multi",
+                      "sort": "desc"
+                    }
+                  }
+                },
+                "version": "13.0.1"
+              }
+            }
+          },
           "panel-2": {
             "kind": "Panel",
             "spec": {
@@ -562,7 +754,7 @@ data:
                   "transformations": []
                 }
               },
-              "description": "MemAvailable 기준 호스트 메모리 사용률.",
+              "description": "MemAvailable 기준 메모리 사용률. 지금 값과 조회 구간 최대값을 함께 보인다. 튄 시점은 아래 추이 그래프에서 본다.",
               "id": 2,
               "links": [],
               "title": "메모리 사용률",
@@ -599,19 +791,20 @@ data:
                   },
                   "options": {
                     "colorMode": "value",
-                    "graphMode": "none",
+                    "graphMode": "area",
                     "justifyMode": "auto",
                     "orientation": "auto",
                     "percentChangeColorMode": "standard",
                     "reduceOptions": {
                       "calcs": [
-                        "lastNotNull"
+                        "lastNotNull",
+                        "max"
                       ],
                       "fields": "",
                       "values": false
                     },
                     "showPercentChange": false,
-                    "textMode": "auto",
+                    "textMode": "value_and_name",
                     "wideLayout": true
                   }
                 },
@@ -1348,6 +1541,19 @@ data:
                             "width": 8,
                             "x": 16,
                             "y": 0
+                          }
+                        },
+                        {
+                          "kind": "GridLayoutItem",
+                          "spec": {
+                            "element": {
+                              "kind": "ElementReference",
+                              "name": "panel-16"
+                            },
+                            "height": 8,
+                            "width": 24,
+                            "x": 0,
+                            "y": 4
                           }
                         }
                       ]
