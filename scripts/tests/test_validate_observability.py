@@ -22,6 +22,7 @@ from validate_observability import (
     pod_spec,
     selector_matches,
     validate_alertmanager_config,
+    validate_alloy,
     validate_grafana_dashboard_startup,
     validate_grafana_datasources,
     validate_query_proxy_allowlist,
@@ -574,6 +575,7 @@ class LokiRetentionTest(unittest.TestCase):
             "retention_stream": [
                 {"selector": '{service_name=~"preview-umc-product-pr[0-9]+"}', "priority": 1, "period": "168h"},
                 {"selector": '{service_name="dev-umc-product"}', "priority": 1, "period": "720h"},
+                {"selector": '{service_name="host-journal"}', "priority": 1, "period": "720h"},
             ],
         }
 
@@ -613,6 +615,40 @@ class LokiRetentionTest(unittest.TestCase):
         self.assert_rejected("retention_stream")
         with self.assertRaisesRegex(SystemExit, "90 days"):
             validate_loki_retention({"limits_config": None})
+
+
+# monitoring은 PSA를 강제하지 않는다. Alloy가 호스트 경로를 쓰기 가능하게 열거나 API 권한을 얻으면 실패해야 한다.
+class AlloyContractTest(unittest.TestCase):
+    def setUp(self) -> None:
+        mount = {"name": "journal", "mountPath": "/var/log/journal", "readOnly": True}
+        self.container = {
+            "name": "alloy", "volumeMounts": [mount],
+            "securityContext": {"allowPrivilegeEscalation": False, "readOnlyRootFilesystem": True,
+                                "capabilities": {"drop": ["ALL"]}},
+        }
+        self.resources = [
+            {"kind": "DaemonSet", "metadata": {"name": "alloy"}, "spec": {"template": {"spec": {
+                "containers": [self.container],
+                "volumes": [{"name": "journal", "hostPath": {"path": "/var/log/journal"}},
+                            {"name": "machine-id", "hostPath": {"path": "/etc/machine-id"}}],
+            }}}},
+            {"kind": "ConfigMap", "metadata": {"name": "alloy"}, "data": {
+                "config.alloy": 'url = "http://loki.monitoring.svc.cluster.local:3100/loki/api/v1/push"'}},
+        ]
+
+    def test_읽기_전용_journal_mount를_통과시킨다(self) -> None:
+        self.assertIn("loki/api/v1/push", validate_alloy(self.resources))
+
+    def test_호스트_경로를_쓰기_가능하게_열면_실패한다(self) -> None:
+        self.container["volumeMounts"][0]["readOnly"] = False
+        with self.assertRaisesRegex(SystemExit, "read-only"):
+            validate_alloy(self.resources)
+
+    def test_Kubernetes_API_권한이_생기면_실패한다(self) -> None:
+        self.resources.append({"kind": "ClusterRole", "metadata": {"name": "alloy"}})
+        with self.assertRaisesRegex(SystemExit, "Kubernetes API"):
+            validate_alloy(self.resources)
+
 
 
 if __name__ == "__main__":

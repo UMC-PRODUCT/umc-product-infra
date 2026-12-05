@@ -54,6 +54,10 @@ spec:
               - selector: '{service_name="dev-umc-product"}'
                 priority: 1
                 period: 720h
+              # 호스트 journal(Alloy)은 SSH·커널·K3s 사고를 되짚는 용도라 한 달이면 충분하다.
+              - selector: '{service_name="host-journal"}'
+                priority: 1
+                period: 720h
             reject_old_samples: true
             reject_old_samples_max_age: 168h
             # OTLP logs의 resource attribute를 structured metadata로 받기 위해 필수
@@ -67,6 +71,7 @@ spec:
             # 429로 거부하는데 Collector는 모든 환경의 로그를 한 push에 섞어 보낸다. 그래서
             # Preview가 폭주하면 운영 로그도 함께 거부될 수 있다. Preview 격리는 Collector에서
             # 파이프라인을 나누거나 샘플링해야 한다.
+            # Alloy의 호스트 journal push도 같은 상한을 나눠 쓴다. Alloy가 unit을 좁히고 UFW 차단 줄을 버려 양을 줄인다.
             # 초과분은 loki_discarded_samples_total로 남아 LokiDiscardedSamples 알림이 잡는다.
             ingestion_rate_mb: 4
             # push 하나가 burst보다 크면 통째로 거부된다. Collector batch에는

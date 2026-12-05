@@ -18,7 +18,7 @@ from chart_downloads import template_chart
 ROOT = Path(__file__).resolve().parent.parent
 T = TypeVar("T")
 APPLICATION_DIR = ROOT / "argocd" / "applications" / "platform" / "observability"
-EXPECTED_APPLICATIONS = {"grafana", "loki", "otel-collector", "prometheus", "tempo"}
+EXPECTED_APPLICATIONS = {"alloy", "grafana", "loki", "otel-collector", "prometheus", "tempo"}
 PROMETHEUS_NAME = "prometheus-kube-prometheus-prometheus"
 ALERTMANAGER_NAME = "prometheus-kube-prometheus-alertmanager"
 # Grafana는 쓰기·관리 API를 막는 이 조회 proxy로만 Prometheus에 닿는다.
@@ -74,6 +74,7 @@ LOKI_INGESTION_CEILINGS = {
 LOKI_STREAM_RETENTION = [
     ('{service_name=~"preview-umc-product-pr[0-9]+"}', 1, "168h"),
     ('{service_name="dev-umc-product"}', 1, "720h"),
+    ('{service_name="host-journal"}', 1, "720h"),
 ]
 
 
@@ -426,7 +427,7 @@ def validate_loki_retention(config: dict) -> None:
             "Loki: retention_stream must be a list of rules")
     rules = [(item.get("selector"), item.get("priority"), item.get("period")) for item in streams]
     require(rules == LOKI_STREAM_RETENTION,
-            "Loki: retention_stream must be exactly preview 7 days and dev 30 days")
+            "Loki: retention_stream must be exactly preview 7 days, dev and host journal 30 days")
 
 
 # GOMEMLIMIT가 limit보다 너무 낮으면 GC가 과열되고, 너무 높으면 GC 전에 cgroup OOM kill이 난다.
@@ -789,6 +790,7 @@ def validate_monitor_selection(prometheus: dict, monitors: list[dict], services:
 
 
 LOKI_OTLP_ENDPOINT = "http://loki.monitoring.svc.cluster.local:3100/otlp"
+LOKI_PUSH_ENDPOINT = "http://loki.monitoring.svc.cluster.local:3100/loki/api/v1/push"
 # chart가 Preview Deployment에 강제하는 SPRING_APPLICATION_NAME(service.name) 형식과 같다.
 PREVIEW_SERVICE_NAME = "^preview-umc-product-pr[0-9]+$"
 PREVIEW_LOG_ROUTE = {
@@ -854,6 +856,29 @@ def validate_collector_config(otel: dict) -> None:
             "OTel: Preview sampler must pass logs without trace (fail_closed: false)")
 
 
+# monitoring은 PSA를 강제하지 않으므로 호스트 경로를 쓰기 가능하게 여는 변경을 여기서 막는다.
+def validate_alloy(resources: list[dict]) -> str:
+    daemonset = named_resource(resources, "DaemonSet", "alloy")
+    workload = present(pod_spec(daemonset), "Alloy: DaemonSet must have a Pod template")
+    host_volumes = {volume["name"] for volume in workload.get("volumes", []) if "hostPath" in volume}
+    require(host_volumes == {"journal", "machine-id"}, "Alloy: only journal and machine-id host paths are allowed")
+    for container in workload["containers"]:
+        for mount in container.get("volumeMounts", []):
+            require(mount["name"] not in host_volumes or mount.get("readOnly") is True,
+                    f"Alloy: host path {mount['name']} must be mounted read-only")
+        security = container.get("securityContext", {})
+        require(security.get("allowPrivilegeEscalation") is False
+                and security.get("readOnlyRootFilesystem") is True
+                and security.get("capabilities", {}).get("drop") == ["ALL"],
+                "Alloy: container must drop all capabilities on a read-only root filesystem")
+    require(not any(resource["kind"] in {"Service", "Role", "RoleBinding", "ClusterRole", "ClusterRoleBinding"}
+                    for resource in resources),
+            "Alloy: journal collection needs no Service or Kubernetes API access")
+    config = configmap_value(resources, "alloy", "config.alloy")
+    require(f'url = "{LOKI_PUSH_ENDPOINT}"' in config, "Alloy: journal must be pushed to in-cluster Loki")
+    return config
+
+
 # 지표·로그·트레이스의 내부 전달 주소를 대조하고 실제 이미지로 검사할 설정을 추출한다.
 def validate_runtime_configs(rendered: dict[str, list[dict]]) -> dict[str, str]:
     tempo_raw = configmap_value(rendered["tempo"], "tempo", "tempo.yaml")
@@ -886,6 +911,7 @@ def validate_runtime_configs(rendered: dict[str, list[dict]]) -> dict[str, str]:
 
     validate_prometheus(rendered["prometheus"])
     return {
+        "alloy-config.alloy": validate_alloy(rendered["alloy"]),
         "loki-config.yaml": loki_raw,
         "otel-collector-config.yaml": otel_raw,
         "tempo-config.yaml": tempo_raw,

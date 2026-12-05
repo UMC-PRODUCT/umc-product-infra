@@ -1,0 +1,139 @@
+# Alloy — 호스트 systemd journal 일부를 Loki로 보내는 수집기
+# SSH 인증·커널·K3s 기록을 SSH 접속 없이 Grafana에서 보기 위해 둔다. 앱 로그는 OTel Collector가 맡는다.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: alloy
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "2"
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: monitoring
+  source:
+    repoURL: https://grafana.github.io/helm-charts
+    chart: alloy
+    # upgrade는 이 version과 CI render contract을 같은 PR에서 바꾼다.
+    targetRevision: 1.16.0
+    helm:
+      valuesObject:
+        fullnameOverride: alloy
+        # PodLogs CRD는 쓰지 않는다. monitoring AppProject는 Prometheus Operator CRD만 받는다.
+        crds:
+          create: false
+        image:
+          tag: v1.22.0
+          digest: sha256:9acc2529bc1edb7f5b2bd801dd8334ebc80c158e3a9e5526ecd7c9a273d43189
+        # journal만 읽으므로 Kubernetes API 권한과 token이 필요 없다.
+        rbac:
+          create: false
+        serviceAccount:
+          automountServiceAccountToken: false
+        # 설정이 바뀌면 chart가 Pod annotation의 checksum으로 rollout한다.
+        configReloader:
+          enabled: false
+        # 아무도 Alloy에 접속하지 않는다. 수집 중단은 Loki의 HostLogsMissing 알림이 잡는다.
+        service:
+          enabled: false
+        controller:
+          type: daemonset
+          volumes:
+            extra:
+              - name: journal
+                hostPath: { path: /var/log/journal, type: Directory }
+              - name: machine-id
+                hostPath: { path: /etc/machine-id, type: File }
+              - name: storage
+                emptyDir: { sizeLimit: 64Mi }
+        alloy:
+          enableReporting: false
+          storagePath: /var/lib/alloy
+          mounts:
+            extra:
+              - { name: journal, mountPath: /var/log/journal, readOnly: true }
+              - { name: machine-id, mountPath: /etc/machine-id, readOnly: true }
+              # journal cursor 위치. Pod를 다시 만들면 사라져 최근 max_age(7h)를 다시 읽는다.
+              - { name: storage, mountPath: /var/lib/alloy }
+          # journal 파일은 root 소유 0640이다. root로 읽되 capability는 모두 버린다.
+          securityContext:
+            runAsUser: 0
+            runAsNonRoot: false
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+            seccompProfile: { type: RuntimeDefault }
+          resources:
+            requests: { cpu: 10m, memory: 64Mi }
+            limits: { memory: 256Mi }
+          configMap:
+            content: |
+              // 이 unit과 커널 메시지만 남긴다. 무인 업그레이드 실행 기록은 apt-daily-upgrade.service에 남는다.
+              // systemd가 unit을 시작·중지·실패 처리한 줄은 _SYSTEMD_UNIT=init.scope이고 대상 unit은 UNIT 필드에 있다.
+              loki.relabel "journal" {
+                forward_to = []
+
+                rule {
+                  source_labels = ["__journal__systemd_unit", "__journal_unit", "__journal__transport"]
+                  regex         = "(?:[^;]*;)?(?:ssh|k3s|unattended-upgrades|apt-daily-upgrade)\\.service;.*|.*;kernel"
+                  action        = "keep"
+                }
+
+                rule {
+                  source_labels = ["__journal__systemd_unit"]
+                  target_label  = "unit"
+                }
+
+                rule {
+                  source_labels = ["__journal_unit"]
+                  regex         = "((?:ssh|k3s|unattended-upgrades|apt-daily-upgrade)\\.service)"
+                  target_label  = "unit"
+                }
+
+                rule {
+                  source_labels = ["__journal__transport"]
+                  regex         = "kernel"
+                  target_label  = "unit"
+                  replacement   = "kernel"
+                }
+
+                rule {
+                  source_labels = ["__journal_priority_keyword"]
+                  target_label  = "level"
+                }
+
+                rule {
+                  source_labels = ["__journal__hostname"]
+                  target_label  = "host"
+                }
+              }
+
+              loki.source.journal "host" {
+                path          = "/var/log/journal"
+                relabel_rules = loki.relabel.journal.rules
+                labels        = {service_name = "host-journal"}
+                forward_to    = [loki.process.journal.receiver]
+              }
+
+              // UFW 차단 줄은 인터넷 스캔이라 양만 많고 볼 일이 없다.
+              loki.process "journal" {
+                stage.drop {
+                  expression          = "\\[UFW BLOCK\\]"
+                  drop_counter_reason = "ufw_block"
+                }
+
+                forward_to = [loki.write.loki.receiver]
+              }
+
+              loki.write "loki" {
+                endpoint {
+                  url = "http://loki.monitoring.svc.cluster.local:3100/loki/api/v1/push"
+                }
+              }
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: monitoring
+  syncPolicy:
+    automated:
+      selfHeal: true
+      prune: true
