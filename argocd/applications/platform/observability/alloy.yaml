@@ -68,34 +68,28 @@ spec:
             limits: { memory: 256Mi }
           configMap:
             content: |
-              // 무인 업그레이드 실행 기록은 unattended-upgrades.service가 아니라 apt-daily-upgrade.service에 남는다.
-              // systemd가 unit을 시작·중지·실패 처리한 줄은 _SYSTEMD_UNIT=init.scope이고 대상 unit은 UNIT 필드에 있다.
+              // 각 줄에 unit label을 붙인 뒤 맨 끝의 keep 규칙 하나로 남길 unit을 고른다.
               loki.relabel "journal" {
                 forward_to = []
-
-                // 로그인 뒤 sshd는 pam_systemd가 session-N.scope로 옮겨 터널 거부·접속 종료 줄이 ssh.service 밖에 남는다.
-                rule {
-                  source_labels = ["__journal_syslog_identifier"]
-                  regex         = "sshd(-session)?"
-                  target_label  = "__journal__systemd_unit"
-                  replacement   = "ssh.service"
-                }
-
-                rule {
-                  source_labels = ["__journal__systemd_unit", "__journal_unit", "__journal__transport"]
-                  regex         = "(?:[^;]*;)?(?:ssh|k3s|unattended-upgrades|apt-daily-upgrade)\\.service;.*|.*;kernel"
-                  action        = "keep"
-                }
 
                 rule {
                   source_labels = ["__journal__systemd_unit"]
                   target_label  = "unit"
                 }
 
+                // systemd가 unit을 시작·중지·실패 처리한 줄은 _SYSTEMD_UNIT=init.scope이고 대상 unit은 UNIT 필드에 있다.
                 rule {
-                  source_labels = ["__journal_unit"]
-                  regex         = "((?:ssh|k3s|unattended-upgrades|apt-daily-upgrade)\\.service)"
+                  source_labels = ["__journal__systemd_unit", "__journal_unit"]
+                  regex         = "init\\.scope;(.+)"
                   target_label  = "unit"
+                }
+
+                // 로그인 뒤 sshd는 pam_systemd가 session-N.scope로 옮겨 터널 거부·접속 종료 줄이 ssh.service 밖에 남는다.
+                rule {
+                  source_labels = ["__journal_syslog_identifier"]
+                  regex         = "sshd(-session)?"
+                  target_label  = "unit"
+                  replacement   = "ssh.service"
                 }
 
                 rule {
@@ -103,6 +97,14 @@ spec:
                   regex         = "kernel"
                   target_label  = "unit"
                   replacement   = "kernel"
+                }
+
+                // 무인 업그레이드 실행 기록은 apt-daily-upgrade.service에 남는다.
+                // unattended-upgrades.service는 종료 직전 남은 업그레이드를 마무리할 때만 기록한다.
+                rule {
+                  source_labels = ["unit"]
+                  regex         = "(ssh|k3s|unattended-upgrades|apt-daily-upgrade)\\.service|kernel"
+                  action        = "keep"
                 }
 
                 rule {

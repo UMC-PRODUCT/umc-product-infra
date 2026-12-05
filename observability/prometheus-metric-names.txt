@@ -109,6 +109,7 @@ pg_up
 process_cpu_usage
 process_files_max
 process_files_open
+process_start_time_seconds
 process_uptime_milliseconds
 system_cpu_count
 system_cpu_usage

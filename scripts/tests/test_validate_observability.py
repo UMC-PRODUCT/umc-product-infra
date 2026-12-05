@@ -651,7 +651,7 @@ class AlloyContractTest(unittest.TestCase):
 
     def test_권한을_올리거나_호스트_namespace를_쓰면_실패한다(self) -> None:
         self.container["securityContext"]["privileged"] = True
-        with self.assertRaisesRegex(SystemExit, "capabilities"):
+        with self.assertRaisesRegex(SystemExit, "privileged"):
             validate_alloy(self.resources)
         self.container["securityContext"]["privileged"] = False
         self.resources[0]["spec"]["template"]["spec"]["hostPID"] = True

@@ -215,7 +215,7 @@
         "spec": {
           "id": 3,
           "title": "가장 찬 디스크",
-          "description": "관리 대상 filesystem 중 사용률이 가장 높은 곳. mountpoint별 값은 Node Exporter Host Metrics에서 본다.",
+          "description": "HighDiskUsage 알림과 같은 filesystem 중 사용률이 가장 높은 곳. mountpoint별 값은 Node Exporter Host Metrics에서 본다.",
           "links": [],
           "data": {
             "kind": "QueryGroup",
@@ -234,7 +234,7 @@
                       "kind": "DataQuery",
                       "spec": {
                         "editorMode": "code",
-                        "expr": "max(1 - (node_filesystem_avail_bytes{job=\"node-exporter\", os=\"linux\", device_error=\"\", fstype!~\"tmpfs|overlay|squashfs|devfs\"} / node_filesystem_size_bytes{job=\"node-exporter\", os=\"linux\", device_error=\"\", fstype!~\"tmpfs|overlay|squashfs|devfs\"}))",
+                        "expr": "max(1 - (node_filesystem_avail_bytes{job=\"node-exporter\", os=\"linux\", device_error=\"\", fstype!~\"tmpfs|overlay|squashfs|devtmpfs|proc|sysfs|cgroup2?|pstore|tracefs|debugfs|securityfs|configfs|nsfs|autofs|fuse\\..*|ramfs|binfmt_misc|rpc_pipefs\", mountpoint!~\"^/(dev|proc|sys|run|var/lib/docker|var/lib/containers|var/lib/kubelet|snap)($|/)\"} / node_filesystem_size_bytes{job=\"node-exporter\", os=\"linux\", device_error=\"\", fstype!~\"tmpfs|overlay|squashfs|devtmpfs|proc|sysfs|cgroup2?|pstore|tracefs|debugfs|securityfs|configfs|nsfs|autofs|fuse\\..*|ramfs|binfmt_misc|rpc_pipefs\", mountpoint!~\"^/(dev|proc|sys|run|var/lib/docker|var/lib/containers|var/lib/kubelet|snap)($|/)\"}))",
                         "range": true,
                         "instant": false
                       },
@@ -390,8 +390,8 @@
         "kind": "Panel",
         "spec": {
           "id": 5,
-          "title": "마지막 k3s 시작 · 7일",
-          "description": "systemd가 k3s.service를 마지막으로 시작한 시각. 7일 안에 없으면 비어 있다.",
+          "title": "마지막 k3s 시작",
+          "description": "k3s는 kubelet을 같은 프로세스에서 돌리므로 kubelet 프로세스 시작 시각이 k3s 시작 시각이다. 재시작 기록은 아래 k3s 행에서 본다.",
           "links": [],
           "data": {
             "kind": "QueryGroup",
@@ -404,14 +404,15 @@
                     "refId": "A",
                     "query": {
                       "datasource": {
-                        "name": "loki"
+                        "name": "prometheus"
                       },
-                      "group": "loki",
+                      "group": "prometheus",
                       "kind": "DataQuery",
                       "spec": {
                         "editorMode": "code",
-                        "expr": "max(max_over_time({service_name=\"host-journal\", unit=\"k3s.service\"} |~ \"^Started \" | label_format started=`{{ __timestamp__ | unixEpoch }}` | unwrap started [7d])) * 1000",
-                        "queryType": "instant"
+                        "expr": "max(process_start_time_seconds{job=\"kubelet\", metrics_path=\"/metrics\"}) * 1000",
+                        "range": false,
+                        "instant": true
                       },
                       "version": "v0"
                     }
@@ -441,8 +442,7 @@
                         "value": 0
                       }
                     ]
-                  },
-                  "noValue": "7일 안에 없음"
+                  }
                 },
                 "overrides": []
               },
@@ -1000,7 +1000,7 @@
         "spec": {
           "id": 12,
           "title": "디스크·파일시스템 오류",
-          "description": "I/O error, EXT4-fs error, blk_update_request 줄. 하나라도 있으면 디스크 상태를 제공업체에 확인한다.",
+          "description": "HostDiskIoError 알림과 같은 조건의 커널 줄(I/O error, EXT4-fs error, read-only 재마운트, blk_update_request. CD·플로피·loop 장치 제외). 하나라도 있으면 디스크 상태를 제공업체에 확인한다.",
           "links": [],
           "data": {
             "kind": "QueryGroup",
@@ -1019,7 +1019,7 @@
                       "kind": "DataQuery",
                       "spec": {
                         "editorMode": "code",
-                        "expr": "{service_name=\"host-journal\", unit=\"kernel\"} |~ \"I/O error|EXT4-fs error|[Rr]emounting filesystem read-only|blk_update_request\"",
+                        "expr": "{service_name=\"host-journal\", unit=\"kernel\"} |~ \"I/O error|EXT4-fs error|[Rr]emounting filesystem read-only|blk_update_request\" !~ \"dev (sr|fd|loop)[0-9]\"",
                         "queryType": "range",
                         "direction": "backward"
                       },

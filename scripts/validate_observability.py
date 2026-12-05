@@ -869,12 +869,12 @@ def validate_alloy(resources: list[dict]) -> str:
             require(mount["name"] not in host_volumes or mount.get("readOnly") is True,
                     f"Alloy: host path {mount['name']} must be mounted read-only")
         security = container.get("securityContext", {})
-        require(security.get("allowPrivilegeEscalation") is False
-                and security.get("readOnlyRootFilesystem") is True
-                and security.get("privileged") is not True
-                and not security.get("capabilities", {}).get("add")
-                and security.get("capabilities", {}).get("drop") == ["ALL"],
-                "Alloy: container must drop all capabilities on a read-only root filesystem")
+        capabilities = security.get("capabilities", {})
+        require(security.get("privileged") is not True and security.get("allowPrivilegeEscalation") is False,
+                "Alloy: container must not be privileged or escalate privileges")
+        require(security.get("readOnlyRootFilesystem") is True, "Alloy: container root filesystem must be read-only")
+        require(not capabilities.get("add") and capabilities.get("drop") == ["ALL"],
+                "Alloy: container must drop all capabilities and add none")
     require(not any(resource["kind"] in {"Service", "Role", "RoleBinding", "ClusterRole", "ClusterRoleBinding"}
                     for resource in resources),
             "Alloy: journal collection needs no Service or Kubernetes API access")
