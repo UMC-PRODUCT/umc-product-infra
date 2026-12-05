@@ -83,3 +83,38 @@ data:
             annotations:
               summary: "Structured email send failure를 확인해주세요"
               description: "service={{ $labels.service_name }} 의 API log에 email_send_failed event가 나타났어요. provider response와 재시도 log를 확인해주세요."
+
+      # Alloy가 보내는 호스트 journal(service_name="host-journal")을 본다. 수집 경로는 argocd/applications/platform/observability/alloy.yaml.
+      - name: umc-product.host-logs
+        rules:
+          - alert: HostDiskIoError
+            expr: sum by (host) (count_over_time({service_name="host-journal", unit="kernel"} |~ "I/O error|EXT4-fs error" [5m])) > 0
+            for: 0m
+            labels:
+              severity: critical
+            annotations:
+              summary: "커널이 disk I/O·filesystem 오류를 기록했어요"
+              description: "host={{ $labels.host }} 의 커널 로그에 최근 5분 동안 I/O error 또는 EXT4-fs error가 {{ $value }}줄 있었어요. 호스트 상태·로그 대시보드의 커널 행에서 장치와 파일시스템을 확인하고 제공업체에 디스크 상태를 문의해주세요."
+
+          # 정상 재시작(systemctl restart)은 status=0이라 잡지 않는다.
+          - alert: K3sServiceFailed
+            expr: |
+              sum by (host) (
+                count_over_time({service_name="host-journal", unit="k3s.service"} |~ "k3s.service: (Failed with result|Main process exited, code=exited, status=[1-9])" [5m])
+              ) > 0
+            for: 0m
+            labels:
+              severity: critical
+            annotations:
+              summary: "k3s 서비스가 비정상 종료됐어요"
+              description: "host={{ $labels.host }} 의 k3s.service가 최근 5분 안에 실패 상태로 끝났어요. 모든 환경의 앱이 영향을 받아요. 호스트 상태·로그 대시보드의 k3s 행에서 종료 직전 error 로그를 확인해주세요."
+
+          # SSH 인터넷 스캔과 k3s 로그가 늘 들어오므로 30분 동안 한 줄도 없으면 수집이 멈춘 것이다.
+          - alert: HostLogsMissing
+            expr: absent_over_time({service_name="host-journal"}[30m])
+            for: 0m
+            labels:
+              severity: warning
+            annotations:
+              summary: "호스트 journal 로그가 30분째 들어오지 않아요"
+              description: "Loki에 service_name=host-journal 로그가 30분 동안 없어요. monitoring/alloy DaemonSet 상태와 로그, journal hostPath mount를 확인해주세요."

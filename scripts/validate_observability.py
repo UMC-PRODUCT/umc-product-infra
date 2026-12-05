@@ -879,6 +879,18 @@ def validate_alloy(resources: list[dict]) -> str:
     return config
 
 
+# 규칙 파일 하나가 YAML로 읽히지 않으면 Loki ruler는 그 파일의 모든 알림을 버린다. 생성기는 YAML을 파싱하지 않는다.
+def validate_loki_rules(config_resources: list[dict]) -> None:
+    raw = configmap_value(config_resources, "loki-alert-rules", "default-log-alerts.yml")
+    try:
+        groups = yaml.safe_load(raw)["groups"]
+    except yaml.YAMLError as error:
+        raise SystemExit(f"observability validation failed: Loki rules are not valid YAML: {error}") from error
+    require(all(isinstance(rule.get("alert"), str) and isinstance(rule.get("expr"), str)
+                for group in groups for rule in group["rules"]),
+            "Loki rules: every rule needs an alert name and a string expr")
+
+
 # 지표·로그·트레이스의 내부 전달 주소를 대조하고 실제 이미지로 검사할 설정을 추출한다.
 def validate_runtime_configs(rendered: dict[str, list[dict]]) -> dict[str, str]:
     tempo_raw = configmap_value(rendered["tempo"], "tempo", "tempo.yaml")
@@ -1108,6 +1120,7 @@ def main() -> int:
 
     for filename, content in validate_runtime_configs(rendered).items():
         (output_dir / filename).write_text(content, encoding="utf-8")
+    validate_loki_rules(config_resources)
     (output_dir / "prometheus-query-proxy-nginx.conf").write_text(
         validate_prometheus_query_proxy(config_resources), encoding="utf-8")
 

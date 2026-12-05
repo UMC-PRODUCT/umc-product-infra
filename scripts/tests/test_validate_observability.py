@@ -33,6 +33,7 @@ from validate_observability import (
     validate_loki_memory,
     validate_loki_query_budget,
     validate_loki_retention,
+    validate_loki_rules,
     validate_cluster_resource,
     validate_monitor_selection,
     validate_monitoring_rbac,
@@ -649,6 +650,22 @@ class AlloyContractTest(unittest.TestCase):
         with self.assertRaisesRegex(SystemExit, "Kubernetes API"):
             validate_alloy(self.resources)
 
+
+
+class LokiRulesTest(unittest.TestCase):
+    @staticmethod
+    def rules(content: str) -> list[dict]:
+        return [{"kind": "ConfigMap", "metadata": {"name": "loki-alert-rules"},
+                 "data": {"default-log-alerts.yml": content}}]
+
+    def test_따옴표_없는_expr의_콜론_공백은_YAML_오류로_실패한다(self) -> None:
+        broken = 'groups:\n  - name: g\n    rules:\n      - alert: A\n        expr: count_over_time({a="b"} |~ "x: y" [5m]) > 0\n'
+        with self.assertRaisesRegex(SystemExit, "not valid YAML"):
+            validate_loki_rules(self.rules(broken))
+
+    def test_저장소_규칙은_통과한다(self) -> None:
+        validate_loki_rules([resource for resource in yaml.safe_load_all(
+            (ROOT / "manifests/observability/loki-alert-rules.yaml").read_text(encoding="utf-8")) if resource])
 
 
 if __name__ == "__main__":
