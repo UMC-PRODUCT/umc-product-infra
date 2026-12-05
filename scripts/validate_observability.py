@@ -856,10 +856,12 @@ def validate_collector_config(otel: dict) -> None:
             "OTel: Preview sampler must pass logs without trace (fail_closed: false)")
 
 
-# monitoring은 PSA를 강제하지 않으므로 호스트 경로를 쓰기 가능하게 여는 변경을 여기서 막는다.
+# monitoring namespace는 PSA를 강제하지 않으므로 Alloy의 hostPath 쓰기, 권한 상승, Service, Kubernetes API 권한을 여기서 막는다.
 def validate_alloy(resources: list[dict]) -> str:
     daemonset = named_resource(resources, "DaemonSet", "alloy")
     workload = present(pod_spec(daemonset), "Alloy: DaemonSet must have a Pod template")
+    require(not any(workload.get(key) for key in ("hostPID", "hostNetwork", "hostIPC")),
+            "Alloy: must not share host PID, network or IPC namespaces")
     host_volumes = {volume["name"] for volume in workload.get("volumes", []) if "hostPath" in volume}
     require(host_volumes == {"journal", "machine-id"}, "Alloy: only journal and machine-id host paths are allowed")
     for container in workload["containers"]:
@@ -869,6 +871,8 @@ def validate_alloy(resources: list[dict]) -> str:
         security = container.get("securityContext", {})
         require(security.get("allowPrivilegeEscalation") is False
                 and security.get("readOnlyRootFilesystem") is True
+                and security.get("privileged") is not True
+                and not security.get("capabilities", {}).get("add")
                 and security.get("capabilities", {}).get("drop") == ["ALL"],
                 "Alloy: container must drop all capabilities on a read-only root filesystem")
     require(not any(resource["kind"] in {"Service", "Role", "RoleBinding", "ClusterRole", "ClusterRoleBinding"}

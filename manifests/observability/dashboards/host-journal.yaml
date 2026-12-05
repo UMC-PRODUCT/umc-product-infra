@@ -285,7 +285,7 @@ data:
                           "spec": {
                             "direction": "backward",
                             "editorMode": "code",
-                            "expr": "{service_name=\"host-journal\", unit=\"kernel\"} |~ \"I/O error|EXT4-fs error|blk_update_request\"",
+                            "expr": "{service_name=\"host-journal\", unit=\"kernel\"} |~ \"I/O error|EXT4-fs error|[Rr]emounting filesystem read-only|blk_update_request\"",
                             "queryType": "range"
                           },
                           "version": "v0"
@@ -351,7 +351,7 @@ data:
                           "spec": {
                             "direction": "backward",
                             "editorMode": "code",
-                            "expr": "{service_name=\"host-journal\", unit=\"k3s.service\"} |~ \"level=(error|fatal|warning)|^[EFW][0-9]{4} \"",
+                            "expr": "{service_name=\"host-journal\", unit=\"k3s.service\"} |~ \"level=(error|fatal|warning)|^[EFW][0-9]{4} \" != \"Nameserver limits exceeded\"",
                             "queryType": "range"
                           },
                           "version": "v0"
@@ -483,7 +483,7 @@ data:
                           "spec": {
                             "direction": "backward",
                             "editorMode": "code",
-                            "expr": "{service_name=\"host-journal\", unit=~\"$unit\"} |~ \"(?i)$search\"",
+                            "expr": "{service_name=\"host-journal\", unit=~\"$unit\"} |~ \"(?i)${search:regex}\"",
                             "queryType": "range"
                           },
                           "version": "v0"

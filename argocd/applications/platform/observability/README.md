@@ -46,7 +46,7 @@ trace가 없는 로그(기동 실패 등)는 표본 추출 없이 보낸다. Pre
 호스트 journal은 Collector를 거치지 않는다. Alloy가 노드의 `/var/log/journal`을 읽어 Loki push API로 바로 보낸다.
 SSH 인증 실패·커널 OOM·디스크 오류·k3s 재시작을 SSH 없이 보기 위한 경로라 unit을 넷으로 제한한다.
 Alloy는 Kubernetes API 권한·Service·수신 경로가 없다. journal 읽기 위치는 Pod의 emptyDir에 두므로
-Pod를 다시 만들면 최근 7시간을 다시 보낸다.
+Pod를 다시 만들면 최근 50분을 다시 보낸다.
 
 ## 파일을 읽는 순서
 

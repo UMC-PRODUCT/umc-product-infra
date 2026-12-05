@@ -618,7 +618,6 @@ class LokiRetentionTest(unittest.TestCase):
             validate_loki_retention({"limits_config": None})
 
 
-# monitoring은 PSA를 강제하지 않는다. Alloy가 호스트 경로를 쓰기 가능하게 열거나 API 권한을 얻으면 실패해야 한다.
 class AlloyContractTest(unittest.TestCase):
     def setUp(self) -> None:
         mount = {"name": "journal", "mountPath": "/var/log/journal", "readOnly": True}
@@ -650,6 +649,14 @@ class AlloyContractTest(unittest.TestCase):
         with self.assertRaisesRegex(SystemExit, "Kubernetes API"):
             validate_alloy(self.resources)
 
+    def test_권한을_올리거나_호스트_namespace를_쓰면_실패한다(self) -> None:
+        self.container["securityContext"]["privileged"] = True
+        with self.assertRaisesRegex(SystemExit, "capabilities"):
+            validate_alloy(self.resources)
+        self.container["securityContext"]["privileged"] = False
+        self.resources[0]["spec"]["template"]["spec"]["hostPID"] = True
+        with self.assertRaisesRegex(SystemExit, "host PID"):
+            validate_alloy(self.resources)
 
 
 class LokiRulesTest(unittest.TestCase):

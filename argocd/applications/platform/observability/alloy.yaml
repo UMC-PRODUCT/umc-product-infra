@@ -53,7 +53,7 @@ spec:
             extra:
               - { name: journal, mountPath: /var/log/journal, readOnly: true }
               - { name: machine-id, mountPath: /etc/machine-id, readOnly: true }
-              # journal cursor 위치. Pod를 다시 만들면 사라져 최근 max_age(7h)를 다시 읽는다.
+              # journal cursor 위치. Pod를 다시 만들면 사라져 최근 max_age(50분)를 다시 읽는다.
               - { name: storage, mountPath: /var/lib/alloy }
           # journal 파일은 root 소유 0640이다. root로 읽되 capability는 모두 버린다.
           securityContext:
@@ -68,10 +68,18 @@ spec:
             limits: { memory: 256Mi }
           configMap:
             content: |
-              // 이 unit과 커널 메시지만 남긴다. 무인 업그레이드 실행 기록은 apt-daily-upgrade.service에 남는다.
+              // 무인 업그레이드 실행 기록은 unattended-upgrades.service가 아니라 apt-daily-upgrade.service에 남는다.
               // systemd가 unit을 시작·중지·실패 처리한 줄은 _SYSTEMD_UNIT=init.scope이고 대상 unit은 UNIT 필드에 있다.
               loki.relabel "journal" {
                 forward_to = []
+
+                // 로그인 뒤 sshd는 pam_systemd가 session-N.scope로 옮겨 터널 거부·접속 종료 줄이 ssh.service 밖에 남는다.
+                rule {
+                  source_labels = ["__journal_syslog_identifier"]
+                  regex         = "sshd(-session)?"
+                  target_label  = "__journal__systemd_unit"
+                  replacement   = "ssh.service"
+                }
 
                 rule {
                   source_labels = ["__journal__systemd_unit", "__journal_unit", "__journal__transport"]
@@ -110,6 +118,9 @@ spec:
 
               loki.source.journal "host" {
                 path          = "/var/log/journal"
+                // Pod를 다시 만들면 cursor가 사라진다. Loki는 스트림의 최신 줄보다 1시간 넘게 오래된 줄을
+                // 거부하므로(max_chunk_age 2h의 절반) 기본 7h를 다시 보내면 LokiDiscardedSamples가 울린다.
+                max_age       = "50m"
                 relabel_rules = loki.relabel.journal.rules
                 labels        = {service_name = "host-journal"}
                 forward_to    = [loki.process.journal.receiver]
