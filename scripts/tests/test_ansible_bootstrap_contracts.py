@@ -985,14 +985,15 @@ class K3sKubeletDnsContractTests(unittest.TestCase):
         select = next(task for task in tasks if task.get("name") == "Select at most three distinct upstream nameservers for the kubelet")
         expression = select["ansible.builtin.set_fact"]["k3s_upstream_nameservers"]
         servers = ["210.220.163.82", "219.250.36.130", "168.126.63.1", "168.126.63.2", "8.8.8.8"]
-        host_file = "\n".join(["# comment", "nameserver 127.0.0.53"] + [f"nameserver {s}" for s in servers * 2] + ["search ."])
+        host_file = "\n".join(["# comment", "nameserver 127.0.0.53", "nameserver ::1", "nameserver fe80::1", "nameserver 169.254.169.254"] + [f"nameserver {s}" for s in servers * 2] + ["search ."])
         content = base64.b64encode(host_file.encode()).decode()
         self.assertEqual(render(expression, {"k3s_host_resolv_conf": {"content": content}}), servers[:3])
 
     def test_kubelet_reads_the_managed_resolv_conf(self) -> None:
         defaults = yaml.safe_load((ROOT / "ansible/roles/k3s/defaults/main.yml").read_text(encoding="utf-8"))
         config = (ROOT / "ansible/roles/k3s/templates/config.yaml.j2").read_text(encoding="utf-8")
-        self.assertIn("  - resolv-conf={{ k3s_resolv_conf_path }}", config)
+        self.assertIn("resolv-conf: {{ k3s_resolv_conf_path | quote }}", config)
+        self.assertNotIn("  - resolv-conf=", config)
         self.assertTrue(defaults["k3s_resolv_conf_path"].startswith("/etc/rancher/k3s/"))
         tasks = load_tasks("ansible/roles/k3s/tasks/main.yml")
         write = next(task for task in tasks if task.get("name") == "Write the kubelet resolv.conf")

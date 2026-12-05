@@ -31,6 +31,7 @@ k3s_ready_timeout: 300s
 
 # kubelet이 Pod DNS의 상위 nameserver로 쓰는 파일이다. 서버의 systemd-resolved 목록을 그대로 주면
 # glibc 한도(3개)를 넘는 만큼 잘리며 kubelet이 "Nameserver limits exceeded"를 반복해 남긴다.
+# 서버 DNS를 바꾸면 이 파일은 따라가지 않는다. k3s role을 다시 실행해야 새 Pod에 반영된다.
 k3s_resolv_conf_path: /etc/rancher/k3s/resolv.conf
 
 # K3s 내장 Traefik의 HelmChartConfig를 자동 감시되는 서버 manifest 경로에 둔다.
