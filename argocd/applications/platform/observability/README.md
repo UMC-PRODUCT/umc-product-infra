@@ -17,6 +17,10 @@ Dashboard와 alert 원본을 수정하려면 [원본 관리 README](../../../../
       │          └ Preview  → WARN 이상 약 10% 표본 → Loki (push·queue 분리)
       └─ traces  → Tempo
 
+호스트 systemd journal (ssh·k3s·무인 업그레이드 unit, 커널)
+  → Alloy DaemonSet : 읽기 전용 hostPath, UFW 차단 줄 제외
+      → Loki (service_name="host-journal") → Loki ruler → Alertmanager → Discord
+
 Grafana
   ├─ Prometheus 조회 → prometheus-query-proxy (조회 API만) → Prometheus
   ├─ Loki 조회
@@ -39,14 +43,20 @@ trace가 없는 로그(기동 실패 등)는 표본 추출 없이 보낸다. Pre
 이 때문에 Grafana에서 Preview 앱을 고르면 Loki의 `api_request_completed`(INFO 줄)를 세는 API 사용량 패널은
 실제보다 적게 나온다. Preview의 요청 수와 지연은 Tempo trace와 Prometheus metric으로 본다.
 
+호스트 journal은 Collector를 거치지 않는다. Alloy가 노드의 `/var/log/journal`을 읽어 Loki push API로 바로 보낸다.
+SSH 인증 실패·커널 OOM·디스크 오류·k3s 재시작을 SSH 없이 보기 위한 경로라 unit을 넷으로 제한한다.
+Alloy는 Kubernetes API 권한·Service·수신 경로가 없다. journal 읽기 위치는 Pod의 emptyDir에 두므로
+Pod를 다시 만들면 최근 7시간을 다시 보낸다.
+
 ## 파일을 읽는 순서
 
 1. [`prometheus.yaml`](prometheus.yaml): kube-prometheus-stack 버전, Operator·CRD, 수집·알림·권한
 2. [`integrations.yaml`](integrations.yaml): UMC ServiceMonitor·PodMonitor와 생성된 PrometheusRule
 3. [`config.yaml`](config.yaml): NetworkPolicy, Prometheus 조회 proxy, UMC dashboard와 Loki rule ConfigMap
 4. [`otel-collector.yaml`](otel-collector.yaml): 앱 신호를 받는 입구와 exporter
-5. [`loki.yaml`](loki.yaml), [`tempo.yaml`](tempo.yaml): log와 trace 저장
-6. [`grafana.yaml`](grafana.yaml): 기존 Grafana의 datasource, dashboard와 외부 접근
+5. [`alloy.yaml`](alloy.yaml): 호스트 journal을 읽어 Loki로 보내는 수집기
+6. [`loki.yaml`](loki.yaml), [`tempo.yaml`](tempo.yaml): log와 trace 저장
+7. [`grafana.yaml`](grafana.yaml): 기존 Grafana의 datasource, dashboard와 외부 접근
 
 ## 배포 순서와 수집 범위
 
@@ -85,8 +95,9 @@ SecretKeySelector로 읽어 runtime 설정을 생성한다. `useExistingSecret: 
 | `monitoring-config` | NetworkPolicy, Prometheus 조회 proxy, UMC dashboard와 Loki rule ConfigMap | 해당 없음 |
 | `monitoring-integrations` | UMC ServiceMonitor·PodMonitor·PrometheusRule | 해당 없음 |
 | `otel-collector` | 중앙 OTLP gateway | 저장하지 않음 |
+| `alloy` | 호스트 journal 수집기 | 저장하지 않음 |
 | `prometheus` | Operator·CRD, metrics, Alertmanager, node-exporter, kube-state-metrics | 14일 / 12GB 중 먼저 도달하는 조건 |
-| `loki` | logs와 Loki ruler | 운영 90일 (`2160h`), dev 30일, Preview 7일 |
+| `loki` | logs와 Loki ruler | 운영 90일 (`2160h`), dev·호스트 journal 30일, Preview 7일 |
 | `tempo` | traces | 7일 (`168h`) |
 | `grafana` | datasource와 dashboard 조회 | Git에서 dashboard 복원 |
 
@@ -120,7 +131,7 @@ backup을 대신하지 않는다.
 `preview` namespace에서 Collector로 오는 트래픽만 허용한다. Prometheus scrape와 Grafana
 datasource 같은 수신 경로도 필요한 monitoring 내부 통신만 연다. Grafana는 Prometheus에 직접 닿지 못하고
 `manifests/observability/prometheus-query-proxy.yaml`의 조회 proxy를 거친다. Prometheus Pod는 Collector,
-이 proxy, Prometheus 자신만 받는다. k6 결과용 remote write 수신은 관리자 port-forward로만 쓴다
+이 proxy, Prometheus 자신만 받는다. Alloy Pod는 보내기만 하므로 받는 경로 없이 default-deny에 둔다. k6 결과용 remote write 수신은 관리자 port-forward로만 쓴다
 ([부하 테스트 결과 보내기](../../../../docs/operations/tool-access.md#부하-테스트-결과-보내기)). egress default-deny는 아직
 적용하지 않았으므로 outbound 제한은 별도 보강 항목이다.
 
