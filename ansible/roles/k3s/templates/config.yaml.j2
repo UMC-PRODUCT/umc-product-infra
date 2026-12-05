@@ -9,3 +9,4 @@ kubelet-arg:
   - "eviction-hard=memory.available<{{ k3s_eviction_memory_available }},nodefs.available<{{ k3s_eviction_nodefs_available }},imagefs.available<{{ k3s_eviction_imagefs_available }},nodefs.inodesFree<{{ k3s_eviction_nodefs_inodes_free }},imagefs.inodesFree<{{ k3s_eviction_imagefs_inodes_free }}"
   - container-log-max-size=10Mi
   - container-log-max-files=5
+  - resolv-conf={{ k3s_resolv_conf_path }}

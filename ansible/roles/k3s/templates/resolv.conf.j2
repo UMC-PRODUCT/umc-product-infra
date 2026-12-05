@@ -1,0 +1,4 @@
+# Ansible managed: kubelet 전용 상위 DNS. 서버 systemd-resolved 목록에서 중복을 빼고 앞의 3개만 둔다.
+{% for nameserver in k3s_upstream_nameservers %}
+nameserver {{ nameserver }}
+{% endfor %}

@@ -976,6 +976,29 @@ class SecurityCriticalTaskContractTests(unittest.TestCase):
         self.assertIn("secrets-encryption: true", config)
 
 
+# kubelet이 서버의 중복된 nameserver 목록을 그대로 받아 한도 초과 경고를 반복하지 않게 한다.
+class K3sKubeletDnsContractTests(unittest.TestCase):
+    @requires_ansible
+    def test_kubelet_gets_at_most_three_distinct_upstream_nameservers(self) -> None:
+        import base64
+        tasks = load_tasks("ansible/roles/k3s/tasks/main.yml")
+        select = next(task for task in tasks if task.get("name") == "Select at most three distinct upstream nameservers for the kubelet")
+        expression = select["ansible.builtin.set_fact"]["k3s_upstream_nameservers"]
+        servers = ["210.220.163.82", "219.250.36.130", "168.126.63.1", "168.126.63.2", "8.8.8.8"]
+        host_file = "\n".join(["# comment", "nameserver 127.0.0.53"] + [f"nameserver {s}" for s in servers * 2] + ["search ."])
+        content = base64.b64encode(host_file.encode()).decode()
+        self.assertEqual(render(expression, {"k3s_host_resolv_conf": {"content": content}}), servers[:3])
+
+    def test_kubelet_reads_the_managed_resolv_conf(self) -> None:
+        defaults = yaml.safe_load((ROOT / "ansible/roles/k3s/defaults/main.yml").read_text(encoding="utf-8"))
+        config = (ROOT / "ansible/roles/k3s/templates/config.yaml.j2").read_text(encoding="utf-8")
+        self.assertIn("  - resolv-conf={{ k3s_resolv_conf_path }}", config)
+        self.assertTrue(defaults["k3s_resolv_conf_path"].startswith("/etc/rancher/k3s/"))
+        tasks = load_tasks("ansible/roles/k3s/tasks/main.yml")
+        write = next(task for task in tasks if task.get("name") == "Write the kubelet resolv.conf")
+        self.assertEqual(write.get("notify"), "Restart K3s")
+
+
 # 서버 상태를 바꾸는 kubectl 명령이 재실행 결과에서 변경 없음으로 숨지 않게 한다.
 class ChangeReportingContractTests(unittest.TestCase):
     def test_mutating_kubectl_commands_never_report_unchanged(self) -> None:

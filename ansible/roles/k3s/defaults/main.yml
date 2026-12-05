@@ -29,6 +29,10 @@ k3s_eviction_imagefs_inodes_free: 5%
 # API 리소스와 노드·Deployment 준비 상태를 무한정 기다리지 않도록 제한한다.
 k3s_ready_timeout: 300s
 
+# kubelet이 Pod DNS의 상위 nameserver로 쓰는 파일이다. 서버의 systemd-resolved 목록을 그대로 주면
+# glibc 한도(3개)를 넘는 만큼 잘리며 kubelet이 "Nameserver limits exceeded"를 반복해 남긴다.
+k3s_resolv_conf_path: /etc/rancher/k3s/resolv.conf
+
 # K3s 내장 Traefik의 HelmChartConfig를 자동 감시되는 서버 manifest 경로에 둔다.
 k3s_traefik_manifest_directory: /var/lib/rancher/k3s/server/manifests
 k3s_traefik_config_path: /var/lib/rancher/k3s/server/manifests/traefik-config.yaml
