@@ -42,9 +42,15 @@
             },
             "spec": {
               "refId": "Anno",
-              "expr": "{service_name=\"host-journal\", unit=\"kernel\"} |~ \"Killed process|oom-kill:\"",
+              "expr": "{service_name=\"host-journal\", unit=\"kernel\"} |~ \"Killed process\"",
               "queryType": "range"
             }
+          },
+          "filter": {
+            "exclude": false,
+            "ids": [
+              16
+            ]
           }
         }
       },
@@ -68,6 +74,12 @@
               "expr": "{service_name=\"host-journal\", unit=\"k3s.service\"} |~ \"^(Started|Stopped) |^k3s.service: (Failed with result|Main process exited)\"",
               "queryType": "range"
             }
+          },
+          "filter": {
+            "exclude": false,
+            "ids": [
+              16
+            ]
           }
         }
       },
@@ -91,6 +103,12 @@
               "expr": "{service_name=\"host-journal\", unit=\"kernel\"} |~ \"I/O error|EXT4-fs error|[Rr]emounting filesystem read-only|blk_update_request\" !~ \"dev (sr|fd|loop)[0-9]\"",
               "queryType": "range"
             }
+          },
+          "filter": {
+            "exclude": false,
+            "ids": [
+              16
+            ]
           }
         }
       }
@@ -164,7 +182,8 @@
                       }
                     ]
                   },
-                  "decimals": 1
+                  "decimals": 1,
+                  "displayName": "${__calc}"
                 },
                 "overrides": []
               },
@@ -255,7 +274,8 @@
                       }
                     ]
                   },
-                  "decimals": 1
+                  "decimals": 1,
+                  "displayName": "${__calc}"
                 },
                 "overrides": []
               },

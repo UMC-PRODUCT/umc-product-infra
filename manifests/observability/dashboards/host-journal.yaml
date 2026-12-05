@@ -43,6 +43,12 @@ data:
             "spec": {
               "builtIn": false,
               "enable": true,
+              "filter": {
+                "exclude": false,
+                "ids": [
+                  16
+                ]
+              },
               "hide": false,
               "iconColor": "red",
               "name": "OOM kill",
@@ -53,7 +59,7 @@ data:
                 "group": "loki",
                 "kind": "DataQuery",
                 "spec": {
-                  "expr": "{service_name=\"host-journal\", unit=\"kernel\"} |~ \"Killed process|oom-kill:\"",
+                  "expr": "{service_name=\"host-journal\", unit=\"kernel\"} |~ \"Killed process\"",
                   "queryType": "range",
                   "refId": "Anno"
                 },
@@ -66,6 +72,12 @@ data:
             "spec": {
               "builtIn": false,
               "enable": true,
+              "filter": {
+                "exclude": false,
+                "ids": [
+                  16
+                ]
+              },
               "hide": false,
               "iconColor": "blue",
               "name": "k3s 시작·종료",
@@ -89,6 +101,12 @@ data:
             "spec": {
               "builtIn": false,
               "enable": true,
+              "filter": {
+                "exclude": false,
+                "ids": [
+                  16
+                ]
+              },
               "hide": false,
               "iconColor": "orange",
               "name": "디스크 오류",
@@ -159,6 +177,7 @@ data:
                         "mode": "thresholds"
                       },
                       "decimals": 1,
+                      "displayName": "${__calc}",
                       "thresholds": {
                         "mode": "absolute",
                         "steps": [
@@ -768,6 +787,7 @@ data:
                         "mode": "thresholds"
                       },
                       "decimals": 1,
+                      "displayName": "${__calc}",
                       "thresholds": {
                         "mode": "absolute",
                         "steps": [
