@@ -7,8 +7,8 @@ deployment:
 
 # develop 배포 CI가 tag와 digest를 함께 갱신하며 운영 values와 독립적으로 승격한다.
 image:
-  tag: "f739f9dd1606"
-  digest: "sha256:433ee39116ad20c0a12085576f919917e6fec81f6e3fff085325bf311d7f2058"
+  tag: "c7f78611e7fe"
+  digest: "sha256:11bd2bdd3c8968c9c2f154cc62b44e06a185f3ce8a34e65c14144e0817565897"
 
 priorityClassName: dev-low
 
