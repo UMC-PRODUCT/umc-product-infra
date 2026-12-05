@@ -8,6 +8,50 @@
     group: root
     mode: '0700'
 
+# kubelet에 줄 상위 nameserver를 서버의 systemd-resolved 목록에서 읽는다. stub(127.0.0.53)이 아닌 실제 목록이다.
+- name: Inspect the systemd-resolved upstream list
+  ansible.builtin.stat:
+    path: /run/systemd/resolve/resolv.conf
+  register: k3s_host_resolv_conf_file
+
+- name: Require systemd-resolved for kubelet DNS
+  ansible.builtin.assert:
+    that:
+      - k3s_host_resolv_conf_file.stat.exists
+    fail_msg: >-
+      /run/systemd/resolve/resolv.conf is missing. Enable systemd-resolved or extend the k3s role
+      before choosing the kubelet's upstream nameservers.
+
+- name: Read the host upstream nameservers
+  ansible.builtin.slurp:
+    src: /run/systemd/resolve/resolv.conf
+  register: k3s_host_resolv_conf
+
+# 제공업체 설정이 netplan과 resolved.conf에 같은 주소를 겹쳐 넣어도 한 번만 세고, glibc 한도인 3개까지만 쓴다.
+# 경로를 지정하면 k3s의 자체 검사(global unicast가 아니면 8.8.8.8로 대체)를 건너뛰므로 loopback·link-local을 여기서 뺀다.
+- name: Select at most three distinct upstream nameservers for the kubelet
+  ansible.builtin.set_fact:
+    k3s_upstream_nameservers: >-
+      {{ (k3s_host_resolv_conf.content | b64decode
+          | regex_findall('(?m)^nameserver[ \t]+([^ \t\n]+)')
+          | reject('match', '^(127[.]|169[.]254[.]|::1$|[fF][eE]80:)') | unique | list)[:3] }}
+
+# 상위 DNS가 없으면 Pod의 외부 이름 조회가 모두 실패하므로 설정을 바꾸기 전에 중단한다.
+- name: Require at least one upstream nameserver
+  ansible.builtin.assert:
+    that:
+      - k3s_upstream_nameservers | length > 0
+    fail_msg: /run/systemd/resolve/resolv.conf has no non-loopback nameserver for the kubelet.
+
+- name: Write the kubelet resolv.conf
+  ansible.builtin.template:
+    src: resolv.conf.j2
+    dest: "{{ k3s_resolv_conf_path }}"
+    owner: root
+    group: root
+    mode: '0644'
+  notify: Restart K3s
+
 # Secret 암호화·kubelet 자원 예약 등을 설정 파일에 기록하고, 변경 시 재시작을 예약한다.
 # 파일 작성만으로 실행 중인 K3s에 설정이 반영되지는 않는다.
 - name: Configure the pinned single-node K3s server

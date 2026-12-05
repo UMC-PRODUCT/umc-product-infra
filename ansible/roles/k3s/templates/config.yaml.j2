@@ -3,6 +3,8 @@ write-kubeconfig-mode: '0600'
 secrets-encryption: true
 cluster-cidr: {{ k3s_cluster_cidr | quote }}
 service-cidr: {{ k3s_service_cidr | quote }}
+{# kubelet이 Pod DNS의 상위 nameserver로 읽는 파일. k3s 자동 감지 대신 tasks가 만든 3개짜리 파일을 쓴다. #}
+resolv-conf: {{ k3s_resolv_conf_path | quote }}
 {# 호스트 자원 예약·디스크/메모리 퇴거 기준·컨테이너 로그 회전으로 단일 노드 고갈을 줄인다. #}
 kubelet-arg:
   - system-reserved=cpu={{ k3s_system_reserved_cpu }},memory={{ k3s_system_reserved_memory }}
