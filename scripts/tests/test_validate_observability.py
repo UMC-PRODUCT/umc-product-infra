@@ -22,6 +22,7 @@ from validate_observability import (
     pod_spec,
     selector_matches,
     validate_alertmanager_config,
+    validate_alloy,
     validate_grafana_dashboard_startup,
     validate_grafana_datasources,
     validate_query_proxy_allowlist,
@@ -32,6 +33,7 @@ from validate_observability import (
     validate_loki_memory,
     validate_loki_query_budget,
     validate_loki_retention,
+    validate_loki_rules,
     validate_cluster_resource,
     validate_monitor_selection,
     validate_monitoring_rbac,
@@ -574,6 +576,7 @@ class LokiRetentionTest(unittest.TestCase):
             "retention_stream": [
                 {"selector": '{service_name=~"preview-umc-product-pr[0-9]+"}', "priority": 1, "period": "168h"},
                 {"selector": '{service_name="dev-umc-product"}', "priority": 1, "period": "720h"},
+                {"selector": '{service_name="host-journal"}', "priority": 1, "period": "720h"},
             ],
         }
 
@@ -613,6 +616,63 @@ class LokiRetentionTest(unittest.TestCase):
         self.assert_rejected("retention_stream")
         with self.assertRaisesRegex(SystemExit, "90 days"):
             validate_loki_retention({"limits_config": None})
+
+
+class AlloyContractTest(unittest.TestCase):
+    def setUp(self) -> None:
+        mount = {"name": "journal", "mountPath": "/var/log/journal", "readOnly": True}
+        self.container = {
+            "name": "alloy", "volumeMounts": [mount],
+            "securityContext": {"allowPrivilegeEscalation": False, "readOnlyRootFilesystem": True,
+                                "capabilities": {"drop": ["ALL"]}},
+        }
+        self.resources = [
+            {"kind": "DaemonSet", "metadata": {"name": "alloy"}, "spec": {"template": {"spec": {
+                "containers": [self.container],
+                "volumes": [{"name": "journal", "hostPath": {"path": "/var/log/journal"}},
+                            {"name": "machine-id", "hostPath": {"path": "/etc/machine-id"}}],
+            }}}},
+            {"kind": "ConfigMap", "metadata": {"name": "alloy"}, "data": {
+                "config.alloy": 'url = "http://loki.monitoring.svc.cluster.local:3100/loki/api/v1/push"'}},
+        ]
+
+    def test_읽기_전용_journal_mount를_통과시킨다(self) -> None:
+        self.assertIn("loki/api/v1/push", validate_alloy(self.resources))
+
+    def test_호스트_경로를_쓰기_가능하게_열면_실패한다(self) -> None:
+        self.container["volumeMounts"][0]["readOnly"] = False
+        with self.assertRaisesRegex(SystemExit, "read-only"):
+            validate_alloy(self.resources)
+
+    def test_Kubernetes_API_권한이_생기면_실패한다(self) -> None:
+        self.resources.append({"kind": "ClusterRole", "metadata": {"name": "alloy"}})
+        with self.assertRaisesRegex(SystemExit, "Kubernetes API"):
+            validate_alloy(self.resources)
+
+    def test_권한을_올리거나_호스트_namespace를_쓰면_실패한다(self) -> None:
+        self.container["securityContext"]["privileged"] = True
+        with self.assertRaisesRegex(SystemExit, "privileged"):
+            validate_alloy(self.resources)
+        self.container["securityContext"]["privileged"] = False
+        self.resources[0]["spec"]["template"]["spec"]["hostPID"] = True
+        with self.assertRaisesRegex(SystemExit, "host PID"):
+            validate_alloy(self.resources)
+
+
+class LokiRulesTest(unittest.TestCase):
+    @staticmethod
+    def rules(content: str) -> list[dict]:
+        return [{"kind": "ConfigMap", "metadata": {"name": "loki-alert-rules"},
+                 "data": {"default-log-alerts.yml": content}}]
+
+    def test_따옴표_없는_expr의_콜론_공백은_YAML_오류로_실패한다(self) -> None:
+        broken = 'groups:\n  - name: g\n    rules:\n      - alert: A\n        expr: count_over_time({a="b"} |~ "x: y" [5m]) > 0\n'
+        with self.assertRaisesRegex(SystemExit, "not valid YAML"):
+            validate_loki_rules(self.rules(broken))
+
+    def test_저장소_규칙은_통과한다(self) -> None:
+        validate_loki_rules([resource for resource in yaml.safe_load_all(
+            (ROOT / "manifests/observability/loki-alert-rules.yaml").read_text(encoding="utf-8")) if resource])
 
 
 if __name__ == "__main__":

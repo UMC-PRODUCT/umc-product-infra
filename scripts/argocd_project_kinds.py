@@ -43,6 +43,7 @@ CHART_RENDERS = {
     "external-dns": ("platform-external-dns.yaml",),
     "reloader": ("platform-reloader.yaml",),
     "grafana": ("observability-grafana.yaml",),
+    "alloy": ("observability-alloy.yaml",),
     "loki": ("observability-loki.yaml",),
     "otel-collector": ("observability-otel-collector.yaml",),
     "prometheus": ("observability-prometheus.yaml",),

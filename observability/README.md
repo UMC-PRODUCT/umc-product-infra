@@ -62,7 +62,7 @@ Prometheus 규칙의 `api`는 요청·지연, `database-cache`는 HikariCP·캐�
 
 ## Dashboard 배포 허용 목록
 
-다음 UMC 원본 열 개를 Grafana sidecar가 읽는 ConfigMap으로 생성한다. `DASHBOARD_ALLOWLIST`가
+다음 UMC 원본 열한 개를 Grafana sidecar가 읽는 ConfigMap으로 생성한다. `DASHBOARD_ALLOWLIST`가
 원본마다 folder를 정한다. `kubernetes-guide.json`만 `Kubernetes` folder에 두고 나머지는 `UMC Product`
 folder에 둔다. Chart의 기본 dashboard는 `Kubernetes` folder로 들어온다. 그 folder의 chart 화면은
 이 저장소에서 제목·설명을 바꿀 수 없으므로 안내 dashboard를 같은 folder에 넣는다.
@@ -77,6 +77,7 @@ Overview는 prod/dev만 비교하고, Traefik edge 행만 모든 host 합계다.
 - `api-flow.json`
 - `api-lifecycle.json` — API·클라이언트 버전별 호출과 계측 누락 현황
 - `cache.json`
+- `host-journal.json` — Alloy가 보낸 호스트 journal(SSH 인증·커널 OOM·디스크 오류·k3s 재시작)과 호스트 자원 요약
 - `k6-load-test.json` — dev·preview 부하 테스트 중 앱·DB 컨테이너 중 먼저 차는 자원 비교와 운영 영향 감시
 - `kubernetes-guide.json` — Kubernetes folder의 chart 화면 묶음과 링크. 제목을 `0.`으로 시작해 이름순
   목록 맨 위에 둔다. `kubernetes-mixin` tag로 chart 화면의 Kubernetes 링크 목록에도 보인다

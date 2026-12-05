@@ -233,6 +233,16 @@ groups:
           summary: "Disk free space가 부족한 filesystem이 있어요"
           description: "instance={{ $labels.instance }} 의 관리 대상 filesystem {{ printf \"%.0f\" $value }}개에서 disk free space가 10GB 미만이에요. Grafana filesystem 대시보드에서 mountpoint별 여유 공간을 확인해주세요."
 
+      # 컨테이너 limit에 걸린 OOM도 여기서 함께 잡힌다. 어떤 프로세스인지는 호스트 상태·로그 대시보드의 커널 행에서 본다.
+      - alert: HostOomKill
+        expr: increase(node_vmstat_oom_kill{job="node-exporter", os="linux"}[5m]) > 0
+        for: 0m
+        labels:
+          severity: warning
+        annotations:
+          summary: "커널이 메모리 부족으로 프로세스를 종료했어요"
+          description: "instance={{ $labels.instance }} 에서 최근 5분 동안 OOM kill이 약 {{ printf \"%.0f\" $value }}번 있었어요. 호스트 상태·로그 대시보드의 커널 행에서 종료된 프로세스와 cgroup을 확인해주세요."
+
       - alert: ContainerRestarted
         expr: changes(container_start_time_seconds{name!=""}[10m]) > 0
         for: 0m

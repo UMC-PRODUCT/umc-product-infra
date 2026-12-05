@@ -355,3 +355,27 @@ tests:
             exp_annotations:
               summary: "Traefik 지표 수집 대상이 30분째 없어요"
               description: "Prometheus에 job=traefik target이 없어 Grafana System Overview의 Traefik edge 패널이 비어 있어요. kube-system Traefik Pod의 label·metrics port와 monitoring/traefik PodMonitor를 확인해주세요."
+
+  - interval: 1m
+    input_series:
+      # 10분에 OOM kill 한 번. 5분 창을 지나면 다시 조용해진다.
+      - series: 'node_vmstat_oom_kill{job="node-exporter", os="linux", instance="node-1"}'
+        values: '0x10 1x20'
+    alert_rule_test:
+      - eval_time: 9m
+        alertname: HostOomKill
+        exp_alerts: []
+      - eval_time: 12m
+        alertname: HostOomKill
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              job: node-exporter
+              os: linux
+              instance: node-1
+            exp_annotations:
+              summary: "커널이 메모리 부족으로 프로세스를 종료했어요"
+              description: "instance=node-1 에서 최근 5분 동안 OOM kill이 약 1번 있었어요. 호스트 상태·로그 대시보드의 커널 행에서 종료된 프로세스와 cgroup을 확인해주세요."
+      - eval_time: 20m
+        alertname: HostOomKill
+        exp_alerts: []

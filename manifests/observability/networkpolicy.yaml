@@ -11,6 +11,7 @@ spec:
 ---
 # Grafana, Loki, Alertmanager 등 platform 내부 통신. Collector, Tempo, Prometheus와
 # Prometheus 조회 proxy는 아래의 전용 정책으로 더 좁게 열기 위해 이 정책의 대상에서 제외한다.
+# Alloy는 Loki로 보내기만 하므로 받는 경로 없이 default-deny에 둔다.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -21,7 +22,7 @@ spec:
     matchExpressions:
       - key: app.kubernetes.io/name
         operator: NotIn
-        values: [opentelemetry-collector, tempo, prometheus, prometheus-query-proxy]
+        values: [opentelemetry-collector, tempo, prometheus, prometheus-query-proxy, alloy]
   policyTypes: [Ingress]
   ingress:
     - from:
