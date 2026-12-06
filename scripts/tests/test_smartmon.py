@@ -217,7 +217,7 @@ class SystemdFailedTextfileTests(unittest.TestCase):
         if promtool is None:
             self.skipTest("promtool not installed")
         text = systemd_failed.render(["a.service"], 1)
-        result = subprocess.run([promtool, "check", "metrics"], input=text, capture_output=True, text=True)
+        result = subprocess.run([promtool, "check", "metrics"], check=False, input=text, capture_output=True, text=True)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
     def test_overriding_extra_args_keeps_the_filesystem_excludes(self) -> None:
