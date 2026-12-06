@@ -658,15 +658,15 @@ tests:
 
   - interval: 1m
     input_series:
-      # 새벽처럼 분당 1건(시간당 60건)이 모두 5xx다. 요청 수 하한(1시간 70건)에는 못 미치지만
-      # 오류 하한(1시간 5건)을 몇 분 안에 채워 1시간 안에 critical을 낸다.
+      # 새벽처럼 분당 1건(시간당 60건)이 1분부터 모두 5xx다. 요청 수 하한(1시간 70건)에는 못 미친다.
+      # 1시간 오류 건수가 8분에 7.5건으로 오류 하한(7건)을 넘고 for 2분을 지나 10분에 critical을 낸다. 첫 실패부터 9분이다.
       - series: 'http_server_requests_milliseconds_count{application="prod-umc-product", method="GET", status="500", uri="/api/v2/gisu"}'
         values: '_ 1+1x240'
     alert_rule_test:
-      - eval_time: 4m
+      - eval_time: 9m
         alertname: ApiAvailabilityErrorBudgetBurn
         exp_alerts: []
-      - eval_time: 15m
+      - eval_time: 10m
         alertname: ApiAvailabilityErrorBudgetBurn
         exp_alerts:
           - exp_labels:
@@ -704,7 +704,7 @@ tests:
   - interval: 1m
     input_series:
       # 위와 같은 한 건에 created-timestamp-zero-ingestion이 meter 생성 시각에 0을 넣은 모습이다.
-      # 오류 건수는 1이 되지만 요청 수 하한(70건)과 오류 하한(5건)에 모두 못 미쳐 알리지 않는다.
+      # 오류 건수는 1이 되지만 요청 수 하한(70건)과 오류 하한(7건)에 모두 못 미쳐 알리지 않는다.
       - series: 'http_server_requests_milliseconds_count{application="prod-umc-product", method="GET", status="200", uri="/api/v2/gisu"}'
         values: '0+1x240'
       - series: 'http_server_requests_milliseconds_count{application="prod-umc-product", method="POST", status="500", uri="/api/v1/notifications/fcm/installations"}'
@@ -835,6 +835,12 @@ tests:
         exp_samples:
           - labels: 'slo:sli_requests:increase5m{application="prod-umc-product"}'
             value: 1000
+      # 1일 건수는 5분 기록을 겹치지 않게 더한 값이라 시작부터 2시간 동안의 건수와 같다.
+      - expr: slo:sli_requests:increase1d
+        eval_time: 2h
+        exp_samples:
+          - labels: 'slo:sli_requests:increase1d{application="prod-umc-product"}'
+            value: 24000
       - expr: slo:sli_error:ratio_rate30d
         eval_time: 2h
         exp_samples:
@@ -845,47 +851,33 @@ tests:
 
   - interval: 1m
     input_series:
-      # block·WAL·head chunk 합이 크기 상한(30GiB)의 약 96.7%다. 같은 이름의 Loki WAL 지표는 짝이 없어 빠진다.
-      - series: 'prometheus_tsdb_storage_blocks_bytes{job="prometheus-kube-prometheus-prometheus", instance="10.42.0.187:9090"}'
-        values: '30064771072x60'
-      - series: 'prometheus_tsdb_wal_storage_size_bytes{job="prometheus-kube-prometheus-prometheus", instance="10.42.0.187:9090"}'
-        values: '536870912x60'
-      - series: 'prometheus_tsdb_head_chunks_storage_size_bytes{job="prometheus-kube-prometheus-prometheus", instance="10.42.0.187:9090"}'
-        values: '536870912x60'
-      - series: 'prometheus_tsdb_retention_limit_bytes{job="prometheus-kube-prometheus-prometheus", instance="10.42.0.187:9090"}'
-        values: '32212254720x60'
-      - series: 'prometheus_tsdb_wal_storage_size_bytes{job="loki", instance="10.42.0.81:3100"}'
-        values: '196608x60'
+      # 30분에 크기 상한 때문에 block 하나를 지웠다. 1시간 뒤에는 풀린다.
+      - series: 'prometheus_tsdb_size_retentions_total{job="prometheus-kube-prometheus-prometheus", instance="10.42.0.187:9090"}'
+        values: '0x30 1x120'
     alert_rule_test:
       - eval_time: 20m
-        alertname: PrometheusStorageNearRetentionSize
+        alertname: PrometheusSizeRetentionTriggered
         exp_alerts: []
-      - eval_time: 40m
-        alertname: PrometheusStorageNearRetentionSize
+      - eval_time: 35m
+        alertname: PrometheusSizeRetentionTriggered
         exp_alerts:
           - exp_labels:
               severity: warning
               job: prometheus-kube-prometheus-prometheus
               instance: 10.42.0.187:9090
             exp_annotations:
-              summary: "Prometheus 저장 용량이 크기 상한에 가까워요"
-              description: "instance=10.42.0.187:9090 의 Prometheus 저장 용량이 retentionSize의 96.67%예요. 상한을 넘으면 오래된 block부터 지워 API SLO 30일 창이 짧아져요. retentionSize와 노드 디스크 여유를 확인해주세요."
+              summary: "Prometheus가 크기 상한 때문에 오래된 block을 지웠어요"
+              description: "instance=10.42.0.187:9090 에서 크기 상한(retentionSize) 때문에 오래된 block이 지워졌어요. API SLO 30일 창이 짧아졌을 수 있어요. retentionSize와 노드 디스크 여유를 확인해주세요."
+      - eval_time: 2h
+        alertname: PrometheusSizeRetentionTriggered
+        exp_alerts: []
 
   - interval: 1m
     input_series:
-      # 2026-12-06 운영 값(block 10.6GiB 등)에 새 상한 30GiB면 약 39%라 알리지 않는다. 크기 retention이 꺼져(0) 있어도 알리지 않는다.
-      - series: 'prometheus_tsdb_storage_blocks_bytes{job="prometheus-kube-prometheus-prometheus", instance="10.42.0.187:9090"}'
-        values: '11390834549x60'
-      - series: 'prometheus_tsdb_wal_storage_size_bytes{job="prometheus-kube-prometheus-prometheus", instance="10.42.0.187:9090"}'
-        values: '274125743x60'
-      - series: 'prometheus_tsdb_head_chunks_storage_size_bytes{job="prometheus-kube-prometheus-prometheus", instance="10.42.0.187:9090"}'
-        values: '120625613x60'
-      - series: 'prometheus_tsdb_retention_limit_bytes{job="prometheus-kube-prometheus-prometheus", instance="10.42.0.187:9090"}'
-        values: '32212254720x30 0x30'
+      # 시간 retention만 block을 지우는 평소 상태다. 저장 용량이 상한에 얼마나 가깝든 counter가 그대로라 알리지 않는다.
+      - series: 'prometheus_tsdb_size_retentions_total{job="prometheus-kube-prometheus-prometheus", instance="10.42.0.187:9090"}'
+        values: '0x180'
     alert_rule_test:
-      - eval_time: 25m
-        alertname: PrometheusStorageNearRetentionSize
-        exp_alerts: []
-      - eval_time: 60m
-        alertname: PrometheusStorageNearRetentionSize
+      - eval_time: 3h
+        alertname: PrometheusSizeRetentionTriggered
         exp_alerts: []

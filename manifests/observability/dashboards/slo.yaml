@@ -76,7 +76,7 @@ data:
                   "transformations": []
                 }
               },
-              "description": "최근 30일 운영 API 요청 중 5xx가 아닌 비율. 목표 99.9%. 5분마다 남긴 요청·오류 건수를 합해 계산하므로 이 기록 규칙을 배포하고 30일이 차기 전에는 그때까지 쌓인 기간으로 계산한다. websocket upgrade(101)와 actuator 경로는 뺀다.",
+              "description": "최근 30일 운영 API 요청 중 5xx가 아닌 비율. 목표 99.9%. 이 기록 규칙을 배포하고 30일이 차기 전에는 그때까지 쌓인 기간으로 계산한다. 5분마다 남긴 요청·오류 건수의 합이라 근삿값이다. Prometheus 재시작이나 Collector 중단으로 지표가 5분 넘게 끊기면 그동안 늘어난 건수는 빠진다. websocket upgrade(101)와 actuator 경로는 뺀다.",
               "id": 1,
               "links": [],
               "title": "가용성 · 30일 달성률",
@@ -162,7 +162,7 @@ data:
                   "transformations": []
                 }
               },
-              "description": "30일 동안 허용하는 5xx(요청의 0.1%) 중 아직 쓰지 않은 몫. 0% 아래면 목표를 못 지킨 상태다.",
+              "description": "30일 동안 허용하는 5xx(요청의 0.1%) 중 아직 쓰지 않은 몫. 0% 아래면 목표를 못 지킨 상태다. 5분마다 남긴 요청·오류 건수의 합이라 근삿값이다. Prometheus 재시작이나 Collector 중단으로 지표가 5분 넘게 끊기면 그동안 늘어난 건수는 빠진다.",
               "id": 2,
               "links": [],
               "title": "가용성 · 남은 error budget",
@@ -252,7 +252,7 @@ data:
                   "transformations": []
                 }
               },
-              "description": "최근 30일 운영 API 요청 중 1초(정확히 Micrometer 1.07초 bucket) 안에 끝난 비율. 목표 99%. 5분마다 남긴 요청·오류 건수를 합해 계산하므로 이 기록 규칙을 배포하고 30일이 차기 전에는 그때까지 쌓인 기간으로 계산한다. websocket upgrade(101)와 actuator 경로는 뺀다.",
+              "description": "최근 30일 운영 API 요청 중 1초(정확히 Micrometer 1.07초 bucket) 안에 끝난 비율. 목표 99%. 이 기록 규칙을 배포하고 30일이 차기 전에는 그때까지 쌓인 기간으로 계산한다. 5분마다 남긴 요청·오류 건수의 합이라 근삿값이다. Prometheus 재시작이나 Collector 중단으로 지표가 5분 넘게 끊기면 그동안 늘어난 건수는 빠진다. websocket upgrade(101)와 actuator 경로는 뺀다.",
               "id": 3,
               "links": [],
               "title": "지연 · 30일 달성률",
@@ -338,7 +338,7 @@ data:
                   "transformations": []
                 }
               },
-              "description": "30일 동안 허용하는 1초 초과 요청(요청의 1%) 중 아직 쓰지 않은 몫. 0% 아래면 목표를 못 지킨 상태다.",
+              "description": "30일 동안 허용하는 1초 초과 요청(요청의 1%) 중 아직 쓰지 않은 몫. 0% 아래면 목표를 못 지킨 상태다. 5분마다 남긴 요청·오류 건수의 합이라 근삿값이다. Prometheus 재시작이나 Collector 중단으로 지표가 5분 넘게 끊기면 그동안 늘어난 건수는 빠진다.",
               "id": 4,
               "links": [],
               "title": "지연 · 남은 error budget",

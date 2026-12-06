@@ -523,12 +523,6 @@ spec:
         - record: slo:sli_requests:increase6h
           expr: sum by (application) (increase(http_server_requests_milliseconds_count{application="prod-umc-product", status!="101", uri!~"/actuator.*"}[6h]))
 
-        - record: slo:sli_requests:increase1d
-          expr: sum by (application) (increase(http_server_requests_milliseconds_count{application="prod-umc-product", status!="101", uri!~"/actuator.*"}[1d]))
-
-        - record: slo:sli_requests:increase3d
-          expr: sum by (application) (increase(http_server_requests_milliseconds_count{application="prod-umc-product", status!="101", uri!~"/actuator.*"}[3d]))
-
         - record: slo:sli_errors:increase1h
           labels:
             slo: api-availability
@@ -544,22 +538,6 @@ spec:
             sum by (application) (increase(http_server_requests_milliseconds_count{application="prod-umc-product", status=~"5..", uri!~"/actuator.*"}[6h]))
             or
             sum by (application) (increase(http_server_requests_milliseconds_count{application="prod-umc-product", status!="101", uri!~"/actuator.*"}[6h])) * 0
-
-        - record: slo:sli_errors:increase1d
-          labels:
-            slo: api-availability
-          expr: |
-            sum by (application) (increase(http_server_requests_milliseconds_count{application="prod-umc-product", status=~"5..", uri!~"/actuator.*"}[1d]))
-            or
-            sum by (application) (increase(http_server_requests_milliseconds_count{application="prod-umc-product", status!="101", uri!~"/actuator.*"}[1d])) * 0
-
-        - record: slo:sli_errors:increase3d
-          labels:
-            slo: api-availability
-          expr: |
-            sum by (application) (increase(http_server_requests_milliseconds_count{application="prod-umc-product", status=~"5..", uri!~"/actuator.*"}[3d]))
-            or
-            sum by (application) (increase(http_server_requests_milliseconds_count{application="prod-umc-product", status!="101", uri!~"/actuator.*"}[3d])) * 0
 
         - record: slo:sli_errors:increase1h
           labels:
@@ -577,28 +555,39 @@ spec:
             -
             sum by (application) (increase(http_server_requests_milliseconds_bucket{application="prod-umc-product", status!="101", uri!~"/actuator.*", le="1073.741824"}[6h]))
 
+        - record: slo:sli_requests:increase1d
+          expr: sum_over_time(slo:sli_requests:increase5m[1d:5m])
+
+        - record: slo:sli_requests:increase3d
+          expr: sum_over_time(slo:sli_requests:increase5m[3d:5m])
+
+        - record: slo:sli_errors:increase1d
+          labels:
+            slo: api-availability
+          expr: sum_over_time(slo:sli_errors:increase5m{slo="api-availability"}[1d:5m])
+
+        - record: slo:sli_errors:increase3d
+          labels:
+            slo: api-availability
+          expr: sum_over_time(slo:sli_errors:increase5m{slo="api-availability"}[3d:5m])
+
         - record: slo:sli_errors:increase1d
           labels:
             slo: api-latency
-          expr: |
-            sum by (application) (increase(http_server_requests_milliseconds_count{application="prod-umc-product", status!="101", uri!~"/actuator.*"}[1d]))
-            -
-            sum by (application) (increase(http_server_requests_milliseconds_bucket{application="prod-umc-product", status!="101", uri!~"/actuator.*", le="1073.741824"}[1d]))
+          expr: sum_over_time(slo:sli_errors:increase5m{slo="api-latency"}[1d:5m])
 
         - record: slo:sli_errors:increase3d
           labels:
             slo: api-latency
-          expr: |
-            sum by (application) (increase(http_server_requests_milliseconds_count{application="prod-umc-product", status!="101", uri!~"/actuator.*"}[3d]))
-            -
-            sum by (application) (increase(http_server_requests_milliseconds_bucket{application="prod-umc-product", status!="101", uri!~"/actuator.*", le="1073.741824"}[3d]))
+          expr: sum_over_time(slo:sli_errors:increase5m{slo="api-latency"}[3d:5m])
 
         # 요청이 적은 시간에는 오류 한 건만으로 비율이 임계치를 넘으므로 요청 수가 충분하거나 오류가 여러 건일 때만 판정한다.
         # 요청 하한은 ceil(1 / (burn rate × 0.001))로, 가용성 기준 오류 한 건만으로는 그 창이 임계치를 넘지 못하는 최소 요청 수다.
         # 1시간 70건(14.4배), 6시간 167건(6배), 1일 334건(3배), 3일 1000건(1배)이다. 지연 SLO(budget 1%)에도 같은 하한을 쓴다.
         # 오류 하한은 2026-11-23~12-06 운영에서 창마다 평소 쌓인 5xx·1초 초과 요청의 최댓값(1시간 4건, 6시간 6건, 1일 9건,
-        # 3일 12건)보다 큰 1시간 5건, 6시간 10건, 1일 15건, 3일 20건이다. 평소 오류만으로는 하한을 채우지 못하고,
-        # 분당 1건뿐인 조용한 시간에 전부 실패하면 1시간 창이 몇 분 안에 5건을 채워 critical을 낸다.
+        # 3일 12건)보다 큰 1시간 7건, 6시간 10건, 1일 15건, 3일 20건이다. 1시간은 실패 한 번이 클라이언트 재시도로
+        # 3~5건이 되어도 채우지 못하게 7건으로 둔다. 분당 1건뿐인 조용한 시간에 전부 실패하면 1시간 창이 몇 분 안에
+        # 7건을 채워 critical을 낸다. 1일·3일 건수는 하한 판정에만 쓰므로 원본을 다시 읽지 않고 아래 5분 건수를 합한다.
         - alert: ApiAvailabilityErrorBudgetBurn
           expr: |
             (
@@ -609,7 +598,7 @@ spec:
               (
                 slo:sli_requests:increase1h >= 70
                 or
-                slo:sli_errors:increase1h{slo="api-availability"} >= 5
+                slo:sli_errors:increase1h{slo="api-availability"} >= 7
               )
             )
             or
@@ -673,7 +662,7 @@ spec:
               (
                 slo:sli_requests:increase1h >= 70
                 or
-                slo:sli_errors:increase1h{slo="api-latency"} >= 5
+                slo:sli_errors:increase1h{slo="api-latency"} >= 7
               )
             )
             or
@@ -727,8 +716,12 @@ spec:
             summary: "API 지연 error budget이 꾸준히 줄고 있어요"
             description: "application={{ $labels.application }} 에서 1초 넘게 걸린 요청이 {{ $value | humanizePercentage }}예요. 이 속도가 이어지면 30일 error budget(요청의 1%)을 10~30일 안에 다 써요. SLO 대시보드에서 느린 URI를 확인해주세요."
 
-    # 30일 달성률이 원본 30일치를 매번 읽지 않게 5분마다 그 5분 동안의 요청·오류 건수를 남긴다.
-    # 계산 간격과 창이 같아 구간이 겹치지 않으므로 30일 합이 30일 건수가 된다.
+    # 30일 달성률과 1일·3일 하한이 원본을 매번 읽지 않게 5분마다 그 5분 동안의 요청·오류 건수를 남긴다.
+    # 계산 간격과 창이 같아 구간이 겹치지 않으므로 합은 그 기간 건수의 근삿값이다. 창 경계의 증가는 extrapolation으로 메운다.
+    # increase는 5분 창 안의 sample 사이 증가만 보므로 Prometheus 재시작이나 Collector 중단으로 sample이 5분 넘게 끊기면
+    # 끊긴 동안 늘어난 건수가 어느 창에도 들어가지 않는다.
+    # 합할 때는 5분 간격 subquery로 5분 기록을 5분마다 하나씩만 더한다. 계산 간격이 바뀌어도 겹쳐 더하지 않고,
+    # 모든 group을 evaluation_interval(30초)마다 계산하는 promtool 시험에서도 운영과 같은 값이 나온다.
     - name: umc-product.slo-5m
       interval: 5m
       rules:
@@ -751,7 +744,7 @@ spec:
             -
             sum by (application) (increase(http_server_requests_milliseconds_bucket{application="prod-umc-product", status!="101", uri!~"/actuator.*", le="1073.741824"}[5m]))
 
-    # 30일 창은 대시보드 달성률·남은 budget 전용이다. 위 5분 건수를 합해 계산한다.
+    # 30일 창은 대시보드 달성률·남은 budget 전용이다. 위 5분 건수를 합해 계산하므로 같은 근삿값이다.
     # 간격을 조회 lookback(5분)보다 짧게 두어 최신 값이 늘 보이게 한다.
     # 이 규칙을 배포하고 30일이 지나기 전까지는 그때까지 쌓인 기간으로 계산한다.
     - name: umc-product.slo-30d
@@ -761,17 +754,17 @@ spec:
           labels:
             slo: api-availability
           expr: |
-            sum_over_time(slo:sli_errors:increase5m{slo="api-availability"}[30d])
+            sum_over_time(slo:sli_errors:increase5m{slo="api-availability"}[30d:5m])
             / ignoring (slo)
-            sum_over_time(slo:sli_requests:increase5m[30d])
+            sum_over_time(slo:sli_requests:increase5m[30d:5m])
 
         - record: slo:sli_error:ratio_rate30d
           labels:
             slo: api-latency
           expr: |
-            sum_over_time(slo:sli_errors:increase5m{slo="api-latency"}[30d])
+            sum_over_time(slo:sli_errors:increase5m{slo="api-latency"}[30d:5m])
             / ignoring (slo)
-            sum_over_time(slo:sli_requests:increase5m[30d])
+            sum_over_time(slo:sli_requests:increase5m[30d:5m])
 
     - name: umc-product.database-cache
       rules:
@@ -944,23 +937,17 @@ spec:
             summary: "Loki discarded sample을 확인해주세요"
             description: "job={{ $labels.job }}, instance={{ $labels.instance }} 의 Loki가 incoming log sample을 discard하고 있어요. rate limit, label cardinality, payload 크기를 확인해주세요."
 
-        # 크기 retention은 block에 WAL과 head chunk를 더한 크기로 판단하고 넘으면 오래된 block부터 지운다(Prometheus tsdb/db.go BeyondSizeRetention).
-        # 그 전에 알려 API SLO의 30일 창이 크기 상한에 잘리지 않게 한다. Loki의 같은 이름 WAL 지표는 label이 달라 짝이 없어 빠진다.
-        - alert: PrometheusStorageNearRetentionSize
-          expr: |
-            (
-              prometheus_tsdb_storage_blocks_bytes
-              + prometheus_tsdb_wal_storage_size_bytes
-              + prometheus_tsdb_head_chunks_storage_size_bytes
-            )
-            / (prometheus_tsdb_retention_limit_bytes > 0)
-            > 0.9
-          for: 30m
+        # 크기 retention은 block·WAL·head chunk 합이 retentionSize를 넘으면 오래된 block부터 지우고 이 counter를 올린다
+        # (Prometheus v3.11.3 tsdb/db.go). 평소에는 시간 retention이 먼저 지우므로 0이다. 늘었다면 30일보다 이른 block이
+        # 지워져 API SLO 30일 창이 짧아졌을 수 있다.
+        # 상한 대비 사용률은 시간 retention이 3일 block을 지울 때마다 오르내려 임계치로 잡으면 평소에도 울리므로 실제로 지운 사건만 알린다.
+        - alert: PrometheusSizeRetentionTriggered
+          expr: increase(prometheus_tsdb_size_retentions_total[1h]) > 0
           labels:
             severity: warning
           annotations:
-            summary: "Prometheus 저장 용량이 크기 상한에 가까워요"
-            description: "instance={{ $labels.instance }} 의 Prometheus 저장 용량이 retentionSize의 {{ $value | humanizePercentage }}예요. 상한을 넘으면 오래된 block부터 지워 API SLO 30일 창이 짧아져요. retentionSize와 노드 디스크 여유를 확인해주세요."
+            summary: "Prometheus가 크기 상한 때문에 오래된 block을 지웠어요"
+            description: "instance={{ $labels.instance }} 에서 크기 상한(retentionSize) 때문에 오래된 block이 지워졌어요. API SLO 30일 창이 짧아졌을 수 있어요. retentionSize와 노드 디스크 여유를 확인해주세요."
 
     - name: umc-product.platform
       rules:
