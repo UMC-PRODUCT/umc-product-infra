@@ -17,8 +17,17 @@ import time
 SYSTEMCTL = "/usr/bin/systemctl"
 
 
+# --plain이면 앞에 상태 표시(●)가 붙지 않지만, 다른 버전에서 붙어도 unit 이름만 고른다.
 def failed_units(listing: str) -> list[str]:
-    return sorted({line.split()[0] for line in listing.splitlines() if line.strip()})
+    units = set()
+    for line in listing.splitlines():
+        for token in line.split():
+            if token in ("●", "*"):
+                continue
+            if "." in token:
+                units.add(token)
+            break
+    return sorted(units)
 
 
 def render(units: list[str], now: float) -> str:
@@ -59,7 +68,7 @@ def main(argv: list[str]) -> int:
         print(f"usage: {argv[0]} OUTPUT.prom", file=sys.stderr)
         return 2
     listing = subprocess.run(
-        [SYSTEMCTL, "list-units", "--all", "--state=failed", "--plain", "--no-legend", "--no-pager"],
+        [SYSTEMCTL, "list-units", "--all", "--state=failed", "--plain", "--full", "--no-legend", "--no-pager"],
         check=True,
         capture_output=True,
         text=True,

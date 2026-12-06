@@ -207,6 +207,11 @@ class SystemdFailedTextfileTests(unittest.TestCase):
         self.assertIn('host_systemd_unit_failed{name="umc-smartmon.service"} 1\n', text)
         self.assertIn("host_systemd_failed_units 2\n", text)
 
+    def test_leading_status_marker_is_not_taken_as_a_unit(self) -> None:
+        self.assertEqual(
+            systemd_failed.failed_units("● foo.service loaded failed failed Foo\n"), ["foo.service"]
+        )
+
     def test_output_passes_promtool_check_metrics(self) -> None:
         promtool = shutil.which("promtool")
         if promtool is None:

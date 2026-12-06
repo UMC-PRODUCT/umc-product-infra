@@ -62,7 +62,7 @@ tests:
         values: '1x120'
       - series: 'smartmon_device_read_ok{job="node-exporter", instance="node-1", device="sdb"}'
         values: '1x10 0x110'
-      - series: 'host_systemd_unit_failed{job="node-exporter", instance="node-1", name="umc-smartmon.service"}'
+      - series: 'host_systemd_unit_failed{job="node-exporter", instance="node-1", name="logrotate.service"}'
         values: '_x10 1x110'
     alert_rule_test:
       - eval_time: 29m
@@ -121,10 +121,10 @@ tests:
               severity: warning
               job: node-exporter
               instance: node-1
-              name: umc-smartmon.service
+              name: logrotate.service
             exp_annotations:
               summary: "서버 서비스가 실패 상태예요"
-              description: "instance=node-1 의 umc-smartmon.service 가 10분 넘게 failed 상태예요. 서버에서 systemctl status umc-smartmon.service 와 journalctl -u umc-smartmon.service 를 확인해주세요."
+              description: "instance=node-1 의 logrotate.service 가 10분 넘게 failed 상태예요. 서버에서 systemctl status logrotate.service 와 journalctl -u logrotate.service 를 확인하고, 원인을 정리했으면 sudo systemctl reset-failed logrotate.service 로 상태를 지워주세요."
 
   # 오래 0이 아닌 채 머문 섹터 수는 알리지 않고, 늘어난 재할당 섹터와 새 대기 섹터만 알린다.
   - interval: 1m
@@ -253,6 +253,26 @@ tests:
             exp_annotations:
               summary: "디스크가 서버에서 사라졌어요"
               description: "instance=node-1 에서 smartctl이 찾은 디스크가 1개로 지난 7일보다 줄었어요. lsblk와 커널 로그로 어떤 디스크가 빠졌는지 확인하고 /backup 마운트 상태를 봐주세요."
+
+  # 실패한 서비스 수집 시각도 30분에 멈추면 1시간 뒤부터 오래된 것으로 보고 10분 더 지나면 알린다.
+  - interval: 1m
+    input_series:
+      - series: 'host_systemd_run_timestamp_seconds{job="node-exporter", instance="node-1"}'
+        values: '0+60x30 1800x90'
+    alert_rule_test:
+      - eval_time: 99m
+        alertname: HostSystemdMetricsMissing
+        exp_alerts: []
+      - eval_time: 102m
+        alertname: HostSystemdMetricsMissing
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              job: node-exporter
+              instance: node-1
+            exp_annotations:
+              summary: "실패한 서비스 지표가 1시간 넘게 갱신되지 않아요"
+              description: "systemd textfile이 없거나 오래됐어요. 그동안 HostSystemdUnitFailed가 울리지 않아요. 서버에서 systemctl status umc-smartmon.service 와 /var/lib/node-exporter/textfile/systemd.prom 을 확인하고, 없으면 ansible/playbooks/smartmon.yml을 적용해주세요."
 
   # 수집 시각이 30분에 멈추면 1시간 뒤부터 오래된 것으로 보고 10분 더 지나면 알린다.
   - interval: 1m

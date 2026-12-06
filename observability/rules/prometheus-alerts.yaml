@@ -345,7 +345,7 @@ groups:
           severity: warning
         annotations:
           summary: "서버 서비스가 실패 상태예요"
-          description: "instance={{ $labels.instance }} 의 {{ $labels.name }} 가 10분 넘게 failed 상태예요. 서버에서 systemctl status {{ $labels.name }} 와 journalctl -u {{ $labels.name }} 를 확인해주세요."
+          description: "instance={{ $labels.instance }} 의 {{ $labels.name }} 가 10분 넘게 failed 상태예요. 서버에서 systemctl status {{ $labels.name }} 와 journalctl -u {{ $labels.name }} 를 확인하고, 원인을 정리했으면 sudo systemctl reset-failed {{ $labels.name }} 로 상태를 지워주세요."
 
       - alert: HostSystemdMetricsMissing
         expr: |
