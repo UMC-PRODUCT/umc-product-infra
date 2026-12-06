@@ -24,13 +24,16 @@
     - "{{ smartmon_textfile_dir }}"
 
 # smartctl JSON을 읽어 textfile 형식으로 쓰는 스크립트다. 바뀌면 바로 한 번 수집한다.
-- name: Install the SMART textfile writer
+- name: Install the SMART and failed systemd unit textfile writers
   ansible.builtin.copy:
-    src: smartmon-textfile.py
-    dest: "{{ smartmon_script_path }}"
+    src: "{{ item.src }}"
+    dest: "{{ item.dest }}"
     owner: root
     group: root
     mode: '0755'
+  loop:
+    - { src: smartmon-textfile.py, dest: "{{ smartmon_script_path }}" }
+    - { src: systemd-failed-textfile.py, dest: "{{ smartmon_systemd_script_path }}" }
   notify: Collect SMART metrics now
 
 # 10분마다 스크립트를 실행하는 oneshot service와 timer다.
@@ -78,4 +81,21 @@
   vars:
     smartmon_lines: "{{ (smartmon_textfile.content | b64decode).splitlines() }}"
     smartmon_read_ok: "{{ smartmon_lines | select('match', '^smartmon_device_read_ok') | list }}"
+  when: not ansible_check_mode
+
+# 실패한 systemd unit 파일도 이번 수집에서 쓰였는지 확인하고, failed unit이 있으면 보여 준다.
+- name: Read the written failed systemd unit metrics
+  ansible.builtin.slurp:
+    src: "{{ smartmon_textfile_dir }}/systemd.prom"
+  register: smartmon_systemd_textfile
+  when: not ansible_check_mode
+
+- name: Require the failed systemd unit metrics
+  ansible.builtin.assert:
+    that:
+      - systemd_lines | select('match', '^host_systemd_run_timestamp_seconds ') | list | length == 1
+    fail_msg: "systemd.prom has no host_systemd_run_timestamp_seconds"
+    success_msg: "{{ systemd_lines | select('match', '^host_systemd_(failed_units|unit_failed)') | list }}"
+  vars:
+    systemd_lines: "{{ (smartmon_systemd_textfile.content | b64decode).splitlines() }}"
   when: not ansible_check_mode
