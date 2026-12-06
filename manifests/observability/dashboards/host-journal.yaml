@@ -1282,7 +1282,7 @@ data:
                   "transformations": []
                 }
               },
-              "description": "failed 상태인 systemd unit. 10분 넘게 남으면 HostSystemdUnitFailed가 울린다. 원인은 아래 원본 로그에서 unit으로 거른다.",
+              "description": "failed 상태인 systemd unit. 5분 넘게 남으면 chart 기본 규칙 NodeSystemdServiceFailed가 울린다. 비어 있어도 HostSystemdCollectorFailed가 울리면 읽지 못한 것이다. 원인은 아래 원본 로그에서 unit으로 거른다.",
               "id": 21,
               "links": [],
               "title": "실패한 서비스",

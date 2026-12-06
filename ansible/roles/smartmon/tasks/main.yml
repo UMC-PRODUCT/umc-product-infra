@@ -60,7 +60,8 @@
     state: started
   when: not ansible_check_mode
 
-# 이번 실행에서 쓴 파일을 읽어 모든 디스크가 읽혔는지 확인한다. 실패한 디스크가 있으면 그 줄을 보여 준다.
+# 마지막 수집이 쓴 파일을 읽어 모든 디스크가 읽혔는지 확인한다. 스크립트·unit이 바뀌지 않았다면 timer가 쓴 파일이다.
+# 실패한 디스크가 있으면 그 줄을 보여 준다.
 - name: Read the written SMART metrics
   ansible.builtin.slurp:
     src: "{{ smartmon_textfile_dir }}/smartmon.prom"

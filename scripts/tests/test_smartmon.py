@@ -28,10 +28,14 @@ def fixture(name: str) -> dict:
     return json.loads((FIXTURES / name).read_text(encoding="utf-8"))
 
 
-def fake_smartctl(reports: dict[str, dict]):
+def fake_smartctl(reports: dict[str, dict], calls: list[list[str]] | None = None):
+    scans = {"--scan": fixture("scan.json"), "--scan-open": fixture("scan-open.json")}
+
     def run(args: list[str]) -> dict:
-        if args == ["--scan"]:
-            return fixture("scan.json")
+        if calls is not None:
+            calls.append(args)
+        if args[0] in scans:
+            return scans[args[0]]
         return reports[args[-1]]
     return run
 
@@ -40,17 +44,20 @@ def rendered(reports: dict[str, dict]) -> str:
     return smartmon.render(smartmon.collect(fake_smartctl(reports), 1765000000.25))
 
 
-SDA = 'device="sda",model="Samsung SSD 870 EVO 500GB",serial="S6PXNM0T000000A"'
-SDB = 'device="sdb",model="ST2000DM008-2FR102",serial="ZFL00000"'
+REAL_DISKS = {"/dev/sda": "samsung-870-evo.json", "/dev/sdb": "seagate-st2000dm008.json"}
+SDA = 'device="sda",model="Samsung SSD 870 EVO 500GB",serial="TEST-SDA-SERIAL"'
+SDB = 'device="sdb",model="ST2000DM008-2UB102",serial="TEST-SDB-SERIAL"'
 
 
-# 운영 서버의 Samsung 870 EVO(sda)와 Seagate ST2000DM008(sdb)을 smartctl 7.2 JSON 그대로 읽는다.
+def real_disks() -> dict[str, dict]:
+    return {name: fixture(file) for name, file in REAL_DISKS.items()}
+
+
+# 픽스처는 운영 서버의 smartctl 7.2 --json 출력에서 serial과 WWN id만 바꾼 것이다.
+# 디스크 출력은 -a로 받았고, 스크립트가 쓰는 --info --health --attributes 결과를 모두 담는다.
 class SmartmonTextfileTests(unittest.TestCase):
     def test_samsung_ssd_and_seagate_hdd_become_textfile_samples(self) -> None:
-        lines = rendered({
-            "/dev/sda": fixture("samsung-870-evo.json"),
-            "/dev/sdb": fixture("seagate-st2000dm008.json"),
-        }).splitlines()
+        lines = rendered(real_disks()).splitlines()
         for expected in [
             "smartmon_scan_devices 2",
             'smartmon_device_read_ok{device="sda"} 1',
@@ -58,40 +65,69 @@ class SmartmonTextfileTests(unittest.TestCase):
             f"smartmon_device_smart_passed{{{SDA}}} 1",
             f"smartmon_device_smart_passed{{{SDB}}} 1",
             f"smartmon_reallocated_sectors{{{SDA}}} 0",
-            f"smartmon_wear_used_percent{{{SDA}}} 7",
-            f"smartmon_reallocated_sectors{{{SDB}}} 8",
-            f"smartmon_pending_sectors{{{SDB}}} 2",
-            f"smartmon_offline_uncorrectable_sectors{{{SDB}}} 2",
+            f"smartmon_wear_used_percent{{{SDA}}} 1",
+            f"smartmon_reallocated_sectors{{{SDB}}} 0",
+            f"smartmon_pending_sectors{{{SDB}}} 0",
+            f"smartmon_offline_uncorrectable_sectors{{{SDB}}} 0",
             "smartmon_run_timestamp_seconds 1765000000.25",
         ]:
             self.assertIn(expected, lines)
-        # Samsung SSD에는 197/198이 없고, Seagate의 177 이외 속성은 마모로 읽지 않는다.
-        self.assertFalse([line for line in lines if line.startswith("smartmon_pending_sectors{device=\"sda\"")])
-        self.assertFalse([line for line in lines if line.startswith("smartmon_wear_used_percent{device=\"sdb\"")])
+        # Samsung SSD에는 197/198이 없고, Seagate HDD는 마모 지표가 없다.
+        self.assertFalse([line for line in lines if line.startswith('smartmon_pending_sectors{device="sda"')])
+        self.assertFalse([line for line in lines if line.startswith('smartmon_wear_used_percent{device="sdb"')])
 
-    def test_failing_disk_is_read_but_not_passed(self) -> None:
+    def test_sata_disks_are_read_with_the_type_scan_open_detected(self) -> None:
+        calls: list[list[str]] = []
+        smartmon.collect(fake_smartctl(real_disks(), calls), 1.0)
+        reads = [args for args in calls if args[0] not in ("--scan", "--scan-open")]
+        # 운영 서버의 --scan은 두 SATA 디스크를 scsi로 적는다. 그 type으로 읽으면 ATA 속성이 빠진다.
+        self.assertEqual(fixture("scan.json")["devices"][0]["type"], "scsi")
+        self.assertEqual(
+            [args[-3:] for args in reads],
+            [["--device", "sat", "/dev/sda"], ["--device", "sat", "/dev/sdb"]],
+        )
+
+    def test_failing_disk_reports_its_verdict_even_when_smart_commands_fail(self) -> None:
         failing = fixture("seagate-st2000dm008.json")
-        failing["smartctl"]["exit_status"] = 8
+        failing["smartctl"]["exit_status"] = 0b1100
         failing["smart_status"]["passed"] = False
-        text = rendered({"/dev/sda": fixture("samsung-870-evo.json"), "/dev/sdb": failing})
-        self.assertIn('smartmon_device_read_ok{device="sdb"} 1', text)
+        text = rendered({**real_disks(), "/dev/sdb": failing})
+        self.assertIn('smartmon_device_read_ok{device="sdb"} 0', text)
         self.assertIn(f"smartmon_device_smart_passed{{{SDB}}} 0", text)
+        self.assertNotIn(f"smartmon_reallocated_sectors{{{SDB}}}", text)
+
+    def test_disk_scan_open_could_not_open_is_unreadable_without_a_second_read(self) -> None:
+        scan_open = fixture("scan-open.json")
+        scan_open["devices"][1]["open_error"] = "No such device"
+        calls: list[list[str]] = []
+        run = fake_smartctl({"/dev/sda": fixture("samsung-870-evo.json")}, calls)
+        text = smartmon.render(smartmon.collect(lambda args: scan_open if args == ["--scan-open"] else run(args), 1.0))
+        self.assertIn("smartmon_scan_devices 2", text)
+        self.assertIn('smartmon_device_read_ok{device="sdb"} 0', text)
+        self.assertNotIn('device="sdb",', text)
+        self.assertFalse([args for args in calls if args[-1] == "/dev/sdb"])
 
     def test_unreadable_disk_reports_only_the_read_failure(self) -> None:
-        text = rendered({"/dev/sda": fixture("samsung-870-evo.json"), "/dev/sdb": fixture("open-failed.json")})
+        text = rendered({**real_disks(), "/dev/sdb": fixture("open-failed.json")})
         self.assertIn('smartmon_device_read_ok{device="sdb"} 0', text)
         self.assertNotIn('device="sdb",', text)
 
     def test_smartctl_crash_on_one_disk_keeps_the_other(self) -> None:
         def run(args: list[str]) -> dict:
-            if args == ["--scan"]:
-                return fixture("scan.json")
+            if args == ["--scan-open"]:
+                return fixture("scan-open.json")
             if args[-1] == "/dev/sdb":
                 raise json.JSONDecodeError("Expecting value", "", 0)
             return fixture("samsung-870-evo.json")
         text = smartmon.render(smartmon.collect(run, 1.0))
         self.assertIn('smartmon_device_read_ok{device="sdb"} 0', text)
         self.assertIn(f"smartmon_device_smart_passed{{{SDA}}} 1", text)
+
+    def test_attribute_177_of_other_vendors_is_not_wear(self) -> None:
+        other = fixture("samsung-870-evo.json")
+        other["model_name"] = "Other SSD 500GB"
+        samples = smartmon.device_samples("/dev/sda", other)
+        self.assertFalse([metric for metric, _, _ in samples if metric == "smartmon_wear_used_percent"])
 
     def test_nvme_percentage_used_is_wear(self) -> None:
         samples = smartmon.device_samples("/dev/nvme0", fixture("nvme.json"))
@@ -102,10 +138,7 @@ class SmartmonTextfileTests(unittest.TestCase):
         promtool = shutil.which("promtool")
         if promtool is None:
             self.skipTest("promtool not installed")
-        text = rendered({
-            "/dev/sda": fixture("samsung-870-evo.json"),
-            "/dev/sdb": fixture("seagate-st2000dm008.json"),
-        })
+        text = rendered(real_disks())
         result = subprocess.run(
             [promtool, "check", "metrics"], input=text, capture_output=True, text=True, check=False,
         )

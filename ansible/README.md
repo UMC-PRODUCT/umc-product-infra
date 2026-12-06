@@ -17,9 +17,9 @@ DB는 SSH 터널로 접속한다. DB 5432와 Kubernetes API 6443은 외부에 �
 | 원본 | 역할 | 사용 시점 |
 |---|---|---|
 | [ssh-access.yml](playbooks/ssh-access.yml) | 개인 계정·공개키·SSH 권한·UFW 설정 | 팀원 등록·회수, 최초 관리자 접근 준비 |
-| [bootstrap.yml](playbooks/bootstrap.yml) | SSH·OS → SMART 수집 → K3s → Argo CD → ESO 최초 자격증명 → root Application | 빈 서버 초기 구성·승인된 재구성 |
+| [bootstrap.yml](playbooks/bootstrap.yml) | SSH·OS → K3s → Argo CD → ESO 최초 자격증명 → root Application | 빈 서버 초기 구성·승인된 재구성 |
 | [argocd.yml](playbooks/argocd.yml) | bootstrap을 마친 서버의 Argo CD core Helm release·AppProject | 계정·RBAC·health·metrics 등 core values 변경 |
-| [smartmon.yml](playbooks/smartmon.yml) | smartmontools와 10분 주기 SMART 수집 timer. node-exporter textfile로 내보낸다 | bootstrap 전에 만든 서버에 디스크 SMART 수집 추가, 수집 스크립트 변경 |
+| [smartmon.yml](playbooks/smartmon.yml) | smartmontools와 10분 주기 SMART 수집 timer. node-exporter textfile로 내보낸다 | bootstrap 뒤 디스크 SMART 수집 적용, 수집 스크립트 변경. 모든 디스크를 읽지 못하면 실패한다 |
 
 팀원 한 명을 추가하기 위해 전체 bootstrap을 실행하지 않는다.
 앱 이미지·Helm values·Kubernetes manifest의 일상 배포는 Ansible이 아니라 Argo CD가 담당한다.

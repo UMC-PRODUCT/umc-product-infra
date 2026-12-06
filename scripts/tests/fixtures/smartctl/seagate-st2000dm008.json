@@ -9,19 +9,15 @@
       2
     ],
     "svn_revision": "5155",
-    "platform_info": "x86_64-linux-5.15.0-126-generic",
+    "platform_info": "x86_64-linux-5.15.0-134-generic",
     "build_info": "(local build)",
     "argv": [
       "smartctl",
       "--json",
-      "--info",
-      "--health",
-      "--attributes",
-      "--device",
-      "sat",
+      "-a",
       "/dev/sdb"
     ],
-    "exit_status": 64
+    "exit_status": 0
   },
   "device": {
     "name": "/dev/sdb",
@@ -29,13 +25,13 @@
     "type": "sat",
     "protocol": "ATA"
   },
-  "model_family": "Seagate BarraCuda 3.5 (SMR)",
-  "model_name": "ST2000DM008-2FR102",
-  "serial_number": "ZFL00000",
+  "model_family": "Seagate BarraCuda 3.5",
+  "model_name": "ST2000DM008-2UB102",
+  "serial_number": "TEST-SDB-SERIAL",
   "wwn": {
     "naa": 5,
-    "oui": 9528,
-    "id": 12345678901
+    "oui": 3152,
+    "id": 2
   },
   "firmware_version": "0001",
   "user_capacity": {
@@ -45,15 +41,24 @@
   "logical_block_size": 512,
   "physical_block_size": 4096,
   "rotation_rate": 7200,
+  "form_factor": {
+    "ata_value": 2,
+    "name": "3.5 inches"
+  },
+  "trim": {
+    "supported": true,
+    "deterministic": false,
+    "zeroed": false
+  },
   "in_smartctl_database": true,
   "ata_version": {
-    "string": "ACS-4 T13/BSR INCITS 529 revision 5",
-    "major_value": 4092,
-    "minor_value": 94
+    "string": "ACS-3 T13/2161-D revision 5",
+    "major_value": 2016,
+    "minor_value": 109
   },
   "sata_version": {
-    "string": "SATA 3.3",
-    "value": 511
+    "string": "SATA 3.1",
+    "value": 127
   },
   "interface_speed": {
     "max": {
@@ -70,15 +75,53 @@
     }
   },
   "local_time": {
-    "time_t": 1765000000,
-    "asctime": "Sat Dec  6 14:46:40 2025 KST"
-  },
-  "smart_support": {
-    "available": true,
-    "enabled": true
+    "time_t": 1796544209,
+    "asctime": "Sun Dec  6 17:03:29 2026 KST"
   },
   "smart_status": {
     "passed": true
+  },
+  "ata_smart_data": {
+    "offline_data_collection": {
+      "status": {
+        "value": 0,
+        "string": "was never started"
+      },
+      "completion_seconds": 0
+    },
+    "self_test": {
+      "status": {
+        "value": 0,
+        "string": "completed without error",
+        "passed": true
+      },
+      "polling_minutes": {
+        "short": 1,
+        "extended": 200,
+        "conveyance": 2
+      }
+    },
+    "capabilities": {
+      "values": [
+        115,
+        3
+      ],
+      "exec_offline_immediate_supported": true,
+      "offline_is_aborted_upon_new_cmd": false,
+      "offline_surface_scan_supported": false,
+      "self_tests_supported": true,
+      "conveyance_self_test_supported": true,
+      "selective_self_test_supported": true,
+      "attribute_autosave_enabled": true,
+      "error_logging_supported": true,
+      "gp_logging_supported": true
+    }
+  },
+  "ata_sct_capabilities": {
+    "value": 12453,
+    "error_recovery_control_supported": false,
+    "feature_control_supported": false,
+    "data_table_supported": true
   },
   "ata_smart_attributes": {
     "revision": 10,
@@ -86,23 +129,23 @@
       {
         "id": 1,
         "name": "Raw_Read_Error_Rate",
-        "value": 79,
+        "value": 82,
         "worst": 64,
         "thresh": 6,
         "when_failed": "",
         "flags": {
           "value": 15,
-          "string": "PO--CK ",
+          "string": "POSR-- ",
           "prefailure": true,
           "updated_online": true,
-          "performance": false,
-          "error_rate": false,
-          "event_count": true,
-          "auto_keep": true
+          "performance": true,
+          "error_rate": true,
+          "event_count": false,
+          "auto_keep": false
         },
         "raw": {
-          "value": 80437640,
-          "string": "80437640"
+          "value": 165815529,
+          "string": "165815529"
         }
       },
       {
@@ -114,13 +157,13 @@
         "when_failed": "",
         "flags": {
           "value": 3,
-          "string": "PO--CK ",
+          "string": "PO---- ",
           "prefailure": true,
           "updated_online": true,
           "performance": false,
           "error_rate": false,
-          "event_count": true,
-          "auto_keep": true
+          "event_count": false,
+          "auto_keep": false
         },
         "raw": {
           "value": 0,
@@ -145,8 +188,8 @@
           "auto_keep": true
         },
         "raw": {
-          "value": 52,
-          "string": "52"
+          "value": 8,
+          "string": "8"
         }
       },
       {
@@ -167,37 +210,37 @@
           "auto_keep": true
         },
         "raw": {
-          "value": 8,
-          "string": "8"
+          "value": 0,
+          "string": "0"
         }
       },
       {
         "id": 7,
         "name": "Seek_Error_Rate",
-        "value": 87,
+        "value": 64,
         "worst": 60,
         "thresh": 45,
         "when_failed": "",
         "flags": {
           "value": 15,
-          "string": "PO--CK ",
+          "string": "POSR-- ",
           "prefailure": true,
           "updated_online": true,
-          "performance": false,
-          "error_rate": false,
-          "event_count": true,
-          "auto_keep": true
+          "performance": true,
+          "error_rate": true,
+          "event_count": false,
+          "auto_keep": false
         },
         "raw": {
-          "value": 519382114,
-          "string": "519382114"
+          "value": 2776125,
+          "string": "2776125"
         }
       },
       {
         "id": 9,
         "name": "Power_On_Hours",
-        "value": 76,
-        "worst": 76,
+        "value": 87,
+        "worst": 87,
         "thresh": 0,
         "when_failed": "",
         "flags": {
@@ -211,8 +254,8 @@
           "auto_keep": true
         },
         "raw": {
-          "value": 21002,
-          "string": "21002"
+          "value": 272799142784623,
+          "string": "11887 (248 28 0)"
         }
       },
       {
@@ -224,13 +267,13 @@
         "when_failed": "",
         "flags": {
           "value": 19,
-          "string": "PO--CK ",
+          "string": "PO--C- ",
           "prefailure": true,
           "updated_online": true,
           "performance": false,
           "error_rate": false,
           "event_count": true,
-          "auto_keep": true
+          "auto_keep": false
         },
         "raw": {
           "value": 0,
@@ -239,7 +282,7 @@
       },
       {
         "id": 12,
-        "name": "Start_Stop_Count",
+        "name": "Power_Cycle_Count",
         "value": 100,
         "worst": 100,
         "thresh": 20,
@@ -255,8 +298,8 @@
           "auto_keep": true
         },
         "raw": {
-          "value": 41,
-          "string": "41"
+          "value": 8,
+          "string": "8"
         }
       },
       {
@@ -344,7 +387,7 @@
         },
         "raw": {
           "value": 0,
-          "string": "0"
+          "string": "0 0 0"
         }
       },
       {
@@ -356,11 +399,11 @@
         "when_failed": "",
         "flags": {
           "value": 58,
-          "string": "-O--CK ",
+          "string": "-O-RCK ",
           "prefailure": false,
           "updated_online": true,
           "performance": false,
-          "error_rate": false,
+          "error_rate": true,
           "event_count": true,
           "auto_keep": true
         },
@@ -372,23 +415,23 @@
       {
         "id": 190,
         "name": "Airflow_Temperature_Cel",
-        "value": 66,
-        "worst": 56,
+        "value": 71,
+        "worst": 68,
         "thresh": 40,
         "when_failed": "",
         "flags": {
           "value": 34,
-          "string": "-O--CK ",
+          "string": "-O---K ",
           "prefailure": false,
           "updated_online": true,
           "performance": false,
           "error_rate": false,
-          "event_count": true,
+          "event_count": false,
           "auto_keep": true
         },
         "raw": {
-          "value": 573833250,
-          "string": "34 (Min/Max 24/44)"
+          "value": 521928733,
+          "string": "29 (Min/Max 28/31)"
         }
       },
       {
@@ -431,15 +474,15 @@
           "auto_keep": true
         },
         "raw": {
-          "value": 28,
-          "string": "28"
+          "value": 5,
+          "string": "5"
         }
       },
       {
         "id": 193,
         "name": "Load_Cycle_Count",
-        "value": 98,
-        "worst": 98,
+        "value": 77,
+        "worst": 77,
         "thresh": 0,
         "when_failed": "",
         "flags": {
@@ -453,52 +496,52 @@
           "auto_keep": true
         },
         "raw": {
-          "value": 4521,
-          "string": "4521"
+          "value": 46806,
+          "string": "46806"
         }
       },
       {
         "id": 194,
         "name": "Temperature_Celsius",
-        "value": 34,
-        "worst": 44,
+        "value": 29,
+        "worst": 40,
         "thresh": 0,
         "when_failed": "",
         "flags": {
           "value": 34,
-          "string": "-O--CK ",
+          "string": "-O---K ",
           "prefailure": false,
           "updated_online": true,
           "performance": false,
           "error_rate": false,
-          "event_count": true,
+          "event_count": false,
           "auto_keep": true
         },
         "raw": {
-          "value": 103079215138,
-          "string": "34 (0 21 0 0 0)"
+          "value": 107374182429,
+          "string": "29 (0 25 0 0 0)"
         }
       },
       {
         "id": 195,
         "name": "Hardware_ECC_Recovered",
-        "value": 79,
+        "value": 82,
         "worst": 64,
         "thresh": 0,
         "when_failed": "",
         "flags": {
           "value": 26,
-          "string": "-O--CK ",
+          "string": "-O-RC- ",
           "prefailure": false,
           "updated_online": true,
           "performance": false,
-          "error_rate": false,
+          "error_rate": true,
           "event_count": true,
-          "auto_keep": true
+          "auto_keep": false
         },
         "raw": {
-          "value": 80437640,
-          "string": "80437640"
+          "value": 165815529,
+          "string": "165815529"
         }
       },
       {
@@ -510,17 +553,17 @@
         "when_failed": "",
         "flags": {
           "value": 18,
-          "string": "-O--CK ",
+          "string": "-O--C- ",
           "prefailure": false,
           "updated_online": true,
           "performance": false,
           "error_rate": false,
           "event_count": true,
-          "auto_keep": true
+          "auto_keep": false
         },
         "raw": {
-          "value": 2,
-          "string": "2"
+          "value": 0,
+          "string": "0"
         }
       },
       {
@@ -532,17 +575,17 @@
         "when_failed": "",
         "flags": {
           "value": 16,
-          "string": "-O--CK ",
+          "string": "----C- ",
           "prefailure": false,
-          "updated_online": true,
+          "updated_online": false,
           "performance": false,
           "error_rate": false,
           "event_count": true,
-          "auto_keep": true
+          "auto_keep": false
         },
         "raw": {
-          "value": 2,
-          "string": "2"
+          "value": 0,
+          "string": "0"
         }
       },
       {
@@ -554,11 +597,11 @@
         "when_failed": "",
         "flags": {
           "value": 62,
-          "string": "-O--CK ",
+          "string": "-OSRCK ",
           "prefailure": false,
           "updated_online": true,
-          "performance": false,
-          "error_rate": false,
+          "performance": true,
+          "error_rate": true,
           "event_count": true,
           "auto_keep": true
         },
@@ -576,17 +619,17 @@
         "when_failed": "",
         "flags": {
           "value": 0,
-          "string": "-O--CK ",
+          "string": "------ ",
           "prefailure": false,
-          "updated_online": true,
+          "updated_online": false,
           "performance": false,
           "error_rate": false,
-          "event_count": true,
-          "auto_keep": true
+          "event_count": false,
+          "auto_keep": false
         },
         "raw": {
-          "value": 20881,
-          "string": "20881h+12m+44.031s"
+          "value": 665427873104292,
+          "string": "420h+02m+34.932s"
         }
       },
       {
@@ -598,17 +641,17 @@
         "when_failed": "",
         "flags": {
           "value": 0,
-          "string": "-O--CK ",
+          "string": "------ ",
           "prefailure": false,
-          "updated_online": true,
+          "updated_online": false,
           "performance": false,
           "error_rate": false,
-          "event_count": true,
-          "auto_keep": true
+          "event_count": false,
+          "auto_keep": false
         },
         "raw": {
-          "value": 31470032105,
-          "string": "31470032105"
+          "value": 148348923,
+          "string": "148348923"
         }
       },
       {
@@ -620,26 +663,88 @@
         "when_failed": "",
         "flags": {
           "value": 0,
-          "string": "-O--CK ",
+          "string": "------ ",
           "prefailure": false,
-          "updated_online": true,
+          "updated_online": false,
           "performance": false,
           "error_rate": false,
-          "event_count": true,
-          "auto_keep": true
+          "event_count": false,
+          "auto_keep": false
         },
         "raw": {
-          "value": 51837223460,
-          "string": "51837223460"
+          "value": 17466606,
+          "string": "17466606"
         }
       }
     ]
   },
   "power_on_time": {
-    "hours": 21000
+    "hours": 11887
   },
-  "power_cycle_count": 40,
+  "power_cycle_count": 8,
   "temperature": {
-    "current": 31
+    "current": 29
+  },
+  "ata_smart_error_log": {
+    "summary": {
+      "revision": 1,
+      "count": 0
+    }
+  },
+  "ata_smart_self_test_log": {
+    "standard": {
+      "revision": 1,
+      "count": 0
+    }
+  },
+  "ata_smart_selective_self_test_log": {
+    "revision": 1,
+    "table": [
+      {
+        "lba_min": 0,
+        "lba_max": 0,
+        "status": {
+          "value": 0,
+          "string": "Not_testing"
+        }
+      },
+      {
+        "lba_min": 0,
+        "lba_max": 0,
+        "status": {
+          "value": 0,
+          "string": "Not_testing"
+        }
+      },
+      {
+        "lba_min": 0,
+        "lba_max": 0,
+        "status": {
+          "value": 0,
+          "string": "Not_testing"
+        }
+      },
+      {
+        "lba_min": 0,
+        "lba_max": 0,
+        "status": {
+          "value": 0,
+          "string": "Not_testing"
+        }
+      },
+      {
+        "lba_min": 0,
+        "lba_max": 0,
+        "status": {
+          "value": 0,
+          "string": "Not_testing"
+        }
+      }
+    ],
+    "flags": {
+      "value": 0,
+      "remainder_scan_enabled": false
+    },
+    "power_up_scan_resume_minutes": 0
   }
 }

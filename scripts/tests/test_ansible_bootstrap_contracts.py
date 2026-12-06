@@ -356,7 +356,7 @@ class PublicSshBootstrapContractTests(unittest.TestCase):
 
         self.assertEqual(
             [role["role"] for role in play["roles"]],
-            ["ssh_access", "common", "smartmon", "k3s", "argocd", "external_secrets_bootstrap"],
+            ["ssh_access", "common", "k3s", "argocd", "external_secrets_bootstrap"],
         )
         text = path.read_text(encoding="utf-8")
         self.assertIn("ssh_access_finalize | default(false) | bool", text)

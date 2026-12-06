@@ -22,12 +22,13 @@ ATA_RAW_ATTRIBUTES = {
     197: "smartmon_pending_sectors",
     198: "smartmon_offline_uncorrectable_sectors",
 }
-# 177은 제조사마다 뜻이 달라 smartctl drivedb가 Samsung에 붙이는 이름일 때만 마모로 읽는다.
-# 정규값은 100에서 시작해 남은 수명 비율로 줄어든다.
-SAMSUNG_WEAR = (177, "Wear_Leveling_Count")
+# 177은 제조사마다 뜻이 다르고, drivedb에 없는 모델에도 smartctl이 Wear_Leveling_Count라는 기본 이름을 붙인다.
+# 그래서 Samsung SSD일 때만 마모로 읽는다. 정규값은 100에서 시작해 남은 수명 비율로 줄어든다.
+SAMSUNG_WEAR_ATTRIBUTE = 177
+SAMSUNG_SSD_MODEL_PREFIX = "Samsung SSD"
 HELP = {
     "smartmon_run_timestamp_seconds": "Unix time when the SMART collection finished.",
-    "smartmon_scan_devices": "Number of devices smartctl --scan found.",
+    "smartmon_scan_devices": "Number of devices smartctl --scan-open found, including ones it could not open.",
     "smartmon_device_read_ok": "1 if smartctl read the device without command, open or SMART command failure.",
     "smartmon_device_smart_passed": "1 if the SMART overall health self-assessment passed.",
     "smartmon_reallocated_sectors": "Raw value of ATA attribute 5 Reallocated_Sector_Ct.",
@@ -53,20 +54,23 @@ def device_samples(name: str, report: dict) -> list[Sample]:
     passed = report.get("smart_status", {}).get("passed")
     read_ok = exit_status & READ_FAILURE_BITS == 0 and passed is not None
     samples: list[Sample] = [("smartmon_device_read_ok", device, float(read_ok))]
-    if not read_ok:
-        return samples
-
     labels = {
         **device,
         "model": report.get("model_name", ""),
         "serial": report.get("serial_number", ""),
     }
-    samples.append(("smartmon_device_smart_passed", labels, float(passed)))
+    # 죽어 가는 디스크는 SMART 명령 일부가 실패해도 자가 진단 결과는 돌려준다. 그 결과는 읽기 성공과 상관없이 낸다.
+    if passed is not None:
+        samples.append(("smartmon_device_smart_passed", labels, float(passed)))
+    if not read_ok:
+        return samples
+
+    samsung_ssd = labels["model"].startswith(SAMSUNG_SSD_MODEL_PREFIX)
     for attribute in report.get("ata_smart_attributes", {}).get("table", []):
         metric = ATA_RAW_ATTRIBUTES.get(attribute["id"])
         if metric:
             samples.append((metric, labels, float(attribute["raw"]["value"])))
-        if (attribute["id"], attribute["name"]) == SAMSUNG_WEAR:
+        if samsung_ssd and attribute["id"] == SAMSUNG_WEAR_ATTRIBUTE:
             samples.append(("smartmon_wear_used_percent", labels, float(max(0, 100 - attribute["value"]))))
     nvme = report.get("nvme_smart_health_information_log")
     if nvme and "percentage_used" in nvme:
@@ -74,16 +78,24 @@ def device_samples(name: str, report: dict) -> list[Sample]:
     return samples
 
 
+def read_device(smartctl: Runner, entry: dict) -> dict:
+    if "open_error" in entry:
+        print(f"{entry['name']}: {entry['open_error']}", file=sys.stderr)
+        return {}
+    try:
+        return smartctl(["--info", "--health", "--attributes", "--device", entry["type"], entry["name"]])
+    except (OSError, ValueError, subprocess.TimeoutExpired) as error:
+        print(f"{entry['name']}: {error}", file=sys.stderr)
+        return {}
+
+
 def collect(smartctl: Runner, now: float) -> list[Sample]:
-    devices = smartctl(["--scan"]).get("devices", [])
+    # --scan은 SATA 디스크를 열지 않고 scsi로만 적어, 그 type으로 읽으면 ATA 속성이 없다.
+    # --scan-open은 smartctl이 -d 없이 읽을 때와 같은 자동 판별로 sat를 찾고, 열지 못한 장치에는 open_error를 붙인다.
+    devices = smartctl(["--scan-open"]).get("devices", [])
     samples: list[Sample] = [("smartmon_scan_devices", {}, float(len(devices)))]
     for entry in devices:
-        try:
-            report = smartctl(["--info", "--health", "--attributes", "--device", entry["type"], entry["name"]])
-        except (OSError, ValueError, subprocess.TimeoutExpired) as error:
-            print(f"{entry['name']}: {error}", file=sys.stderr)
-            report = {}
-        samples += device_samples(entry["name"], report)
+        samples += device_samples(entry["name"], read_device(smartctl, entry))
     samples.append(("smartmon_run_timestamp_seconds", {}, now))
     return samples
 
