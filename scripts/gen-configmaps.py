@@ -39,6 +39,7 @@ DASHBOARD_ALLOWLIST = {
     "postgresql-detail.json": UMC_PRODUCT_FOLDER,
     "server-default.json": UMC_PRODUCT_FOLDER,
     "server-logs.json": UMC_PRODUCT_FOLDER,
+    "slo.json": UMC_PRODUCT_FOLDER,
     "system-overview.json": UMC_PRODUCT_FOLDER,
 }
 PROMETHEUS_RULE_SOURCE = "prometheus-alerts.yaml"

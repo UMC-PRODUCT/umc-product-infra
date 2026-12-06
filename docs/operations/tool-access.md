@@ -202,7 +202,7 @@ tunnel이 끊기면 k6를 멈춘다. 실행이 끝나면 port-forward와 tunnel�
   Grafana datasource에는 `prometheusType`을 넣지 않는다.
 - Actuator 9090은 application Service나 Ingress에 노출하지 않는다.
 - kube-state-metrics는 cluster 상태를 읽지만 Secret과 ConfigMap 내용은 수집하지 않는다.
-- Prometheus는 14일 / 12GB 중 먼저 도달하는 조건, Tempo는 7일, Loki는 운영 90일·dev 30일·Preview 7일 retention을 사용한다.
+- Prometheus는 30일 / 30GB 중 먼저 도달하는 조건, Tempo는 7일, Loki는 운영 90일·dev 30일·Preview 7일 retention을 사용한다.
 - 단일 노드 local-path storage이므로 node loss 시 telemetry가 유실될 수 있다.
 - 같은 노드의 Alertmanager는 node/power/network 전체 장애를 알릴 수 없다. 운영 전 IDC 밖에
   uptime monitor를 둔다.

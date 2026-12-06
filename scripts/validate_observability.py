@@ -500,7 +500,7 @@ def validate_prometheus(resources: list[dict]) -> None:
             "prometheus: remote write receiver must accept k6 results")
     require(spec.get("reloadStrategy") == "ProcessSignal",
             "prometheus: HTTP lifecycle endpoints must stay off; reload by process signal")
-    require(spec.get("retention") == "14d", "prometheus: retention must remain 14 days")
+    require(spec.get("retention") == "30d", "prometheus: retention must cover the 30-day API SLO window")
     for selector in ("serviceMonitor", "podMonitor", "rule", "probe", "scrapeConfig"):
         require(spec.get(f"{selector}Selector") == {"matchLabels": {"release": "prometheus"}},
                 f"prometheus: {selector} selector must use release=prometheus")

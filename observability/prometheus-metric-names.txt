@@ -114,6 +114,10 @@ process_files_max
 process_files_open
 process_start_time_seconds
 process_uptime_milliseconds
+slo:sli_error:ratio_rate1d  # 이 저장소의 API SLO recording rule이다. 배포 뒤 운영 Prometheus에 생긴다
+slo:sli_error:ratio_rate1h  # 이 저장소의 API SLO recording rule이다. 배포 뒤 운영 Prometheus에 생긴다
+slo:sli_error:ratio_rate30d  # 이 저장소의 API SLO recording rule이다. 배포 뒤 운영 Prometheus에 생긴다
+slo:sli_error:ratio_rate6h  # 이 저장소의 API SLO recording rule이다. 배포 뒤 운영 Prometheus에 생긴다
 smartmon_device_smart_passed  # Ansible smartmon 역할을 서버에 적용한 뒤 생긴다
 smartmon_offline_uncorrectable_sectors  # Ansible smartmon 역할을 서버에 적용한 뒤 생긴다
 smartmon_pending_sectors  # Ansible smartmon 역할을 서버에 적용한 뒤 생긴다

@@ -53,7 +53,7 @@ Dashboard JSON은 주석을 지원하지 않으므로 `title`과 `description`�
 뜻이며 메일·Discord 도착 시간을 보장하지 않는다. `record`는 계산 결과를 새 메트릭으로 저장하는
 규칙이지 알림이 아니다. 특히 `umc_product_service_fallback_info`의 고정 선택지는 앱 생존 여부와 무관하다.
 
-Prometheus 규칙의 `api`는 요청·지연, `database-cache`는 HikariCP·캐시,
+Prometheus 규칙의 `api`는 요청·지연, `slo`·`slo-30d`는 운영 API SLO의 recording rule과 burn-rate 알림, `database-cache`는 HikariCP·캐시,
 `observability`는 수집·전달 실패를 다룬다. 원본에 있는 규칙이 모두 배포되는 것은 아니므로 아래
 변환 규칙을 함께 확인한다. Loki는 일반 문자열 로그와 JSON 구조화 로그를 구분해 조회한다.
 예외 이름이 잡혔다는 것만으로 원인을 단정하지 말고 해당 로그와 trace를 함께 본다.
@@ -62,7 +62,7 @@ Prometheus 규칙의 `api`는 요청·지연, `database-cache`는 HikariCP·캐�
 
 ## Dashboard 배포 허용 목록
 
-다음 UMC 원본 열한 개를 Grafana sidecar가 읽는 ConfigMap으로 생성한다. `DASHBOARD_ALLOWLIST`가
+다음 UMC 원본 열두 개를 Grafana sidecar가 읽는 ConfigMap으로 생성한다. `DASHBOARD_ALLOWLIST`가
 원본마다 folder를 정한다. `kubernetes-guide.json`만 `Kubernetes` folder에 두고 나머지는 `UMC Product`
 folder에 둔다. Chart의 기본 dashboard는 `Kubernetes` folder로 들어온다. 그 folder의 chart 화면은
 이 저장소에서 제목·설명을 바꿀 수 없으므로 안내 dashboard를 같은 folder에 넣는다.
@@ -86,6 +86,7 @@ Overview는 prod/dev만 비교하고, Traefik edge 행만 모든 host 합계다.
 - `postgresql-detail.json` — production PostgreSQL exporter·Kubernetes 선언 자원
 - `server-default.json` — 애플리케이션/JVM/HikariCP/로그 상세
 - `server-logs.json`
+- `slo.json` — 운영 API 가용성·지연 SLO의 30일 달성률, 남은 error budget, burn rate와 budget을 쓴 API
 - `system-overview.json` — prod/dev 앱 비교, Traefik edge 차단과 production 인프라 요약 landing
 
 `api-lifecycle.json`은 native OTLP structured metadata를 직접 조회한다. `clientVersion`은
