@@ -163,7 +163,7 @@ data:
                   "transformations": []
                 }
               },
-              "description": "노드 전체 CPU 사용률. 지금 값과 조회 구간 최대값을 함께 보인다. 튄 시점은 아래 추이 그래프에서 본다.",
+              "description": "노드 전체 CPU 사용률. 지금 값을 보인다. 조회 구간 최대값과 튄 시점은 아래 추이 그래프에서 본다.",
               "id": 1,
               "links": [],
               "title": "CPU 사용률",
@@ -177,7 +177,6 @@ data:
                         "mode": "thresholds"
                       },
                       "decimals": 1,
-                      "displayName": "${__calc}",
                       "thresholds": {
                         "mode": "absolute",
                         "steps": [
@@ -207,14 +206,13 @@ data:
                     "percentChangeColorMode": "standard",
                     "reduceOptions": {
                       "calcs": [
-                        "lastNotNull",
-                        "max"
+                        "lastNotNull"
                       ],
                       "fields": "",
                       "values": false
                     },
                     "showPercentChange": false,
-                    "textMode": "value_and_name",
+                    "textMode": "auto",
                     "wideLayout": true
                   }
                 },
@@ -773,7 +771,7 @@ data:
                   "transformations": []
                 }
               },
-              "description": "MemAvailable 기준 메모리 사용률. 지금 값과 조회 구간 최대값을 함께 보인다. 튄 시점은 아래 추이 그래프에서 본다.",
+              "description": "MemAvailable 기준 메모리 사용률. 지금 값을 보인다. 조회 구간 최대값과 튄 시점은 아래 추이 그래프에서 본다.",
               "id": 2,
               "links": [],
               "title": "메모리 사용률",
@@ -787,7 +785,6 @@ data:
                         "mode": "thresholds"
                       },
                       "decimals": 1,
-                      "displayName": "${__calc}",
                       "thresholds": {
                         "mode": "absolute",
                         "steps": [
@@ -817,14 +814,13 @@ data:
                     "percentChangeColorMode": "standard",
                     "reduceOptions": {
                       "calcs": [
-                        "lastNotNull",
-                        "max"
+                        "lastNotNull"
                       ],
                       "fields": "",
                       "values": false
                     },
                     "showPercentChange": false,
-                    "textMode": "value_and_name",
+                    "textMode": "auto",
                     "wideLayout": true
                   }
                 },
