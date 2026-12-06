@@ -110,6 +110,29 @@ spec:
               tag: v3.11.3 # 기존 compose/runtime와 동일
               sha: c0b857aead0d5793aa566adb8f49a9983d6f6031652098759d521a330cfa050f
             enableOTLPReceiver: true
+            # Micrometer OTLP는 (uri, method, status, exception) 조합이 처음 생길 때 meter를 만들고 다음 push에서
+            # 그때까지의 건수를 보낸다. 0 없이 처음 나타난 값은 increase·rate가 보지 못해 그 조합의 첫 5xx가 SLO에서 빠진다.
+            # 이 기능은 OTLP data point의 StartTimeUnixNano(meter 생성 시각)에 0 sample을 넣는다(Prometheus 3.7.0 CHANGELOG #16951,
+            # v3.11.3 storage/remote/otlptranslator와 tsdb/head_append_v2.go). 시작 시각이 없거나 sample보다 늦으면 넣지 않고,
+            # 이미 있는 시계열의 0은 out-of-order로 조용히 버린다. 실험 기능이라 Prometheus를 올릴 때 이름이 바뀌지 않았는지 확인한다.
+            # 이 기능은 scrape에도 걸린다(v3.11.3 cmd/prometheus/main.go). OpenMetrics의 <metric>_created를 sample 대신 시작 시각으로 읽고,
+            # 기본 scrape 협상 순서를 protobuf 먼저로 바꾼다. 협상 순서는 아래 scrapeProtocols로 기능을 켜기 전 기본값에 고정한다.
+            enableFeatures:
+              - created-timestamp-zero-ingestion
+            # v3.11.3 config.DefaultScrapeProtocols와 같은 순서다. 자기 scrapeProtocols가 없는 ServiceMonitor·PodMonitor 모두에 적용된다.
+            scrapeProtocols:
+              - OpenMetricsText1.0.0
+              - OpenMetricsText0.0.1
+              - PrometheusText1.0.0
+              - PrometheusText0.0.4
+            # maxSamples는 조회 하나가 메모리에 올리는 sample 수의 상한이다. 기본값 5천만(float만 약 800MB)을 3천만(약 480MB)으로 낮춘다.
+            # range 조회는 안쪽 시계열 수 × 점 수만큼 메모리에 올린다. 2026-12-06 운영에서 System Overview p95(bucket 시계열 약 1.3만 개)를
+            # 1일·1분 간격으로 조회하면 정점이 약 2천만 sample이라 이 상한 안에 든다.
+            # maxConcurrency는 동시에 도는 조회 수(기본 20)를 4개로 줄이고 나머지는 기다리게 한다. rule 평가도 같은 자리를 쓴다.
+            # 4개가 모두 상한까지 올리면 약 1.9GB라 메모리 한도(2Gi)에서 OOM을 다 막지는 못한다. 같은 날 working set은 13일 최대 1.5GB였다.
+            query:
+              maxSamples: 30000000
+              maxConcurrency: 4
             # 같은 namespace의 Grafana를 거친 요청이 HTTP 종료·reload 경로에 닿지 않게 한다.
             # config-reloader는 HTTP 대신 SIGHUP으로 설정과 rule을 다시 읽게 한다.
             reloadStrategy: ProcessSignal
@@ -118,11 +141,16 @@ spec:
             serviceDiscoveryRole: EndpointSlice
             scrapeInterval: 30s
             evaluationInterval: 30s
-            retention: 14d
-            # 14일치(하루 약 0.6GiB)와 WAL, 늘어날 k6·DB exporter 지표를 담는 상한이다. 4GB에서는 약 5일만 남았다.
+            # API SLO 대시보드의 30일 달성률·남은 error budget이 5분 건수 기록 30일치를 합해 계산하고, 상위 API 패널이 7일 원본을 읽는다.
+            retention: 30d
+            # 2026-12-06 운영 block이 13.1일에 10.6GiB(하루 약 0.81GiB), WAL이 0.23GiB였다. 단위 GB는 GiB다.
+            # 시간 retention은 30일을 다 지난 block만 지우고 block 하나가 최대 3일(30일의 10%)이라 정점에 33일치,
+            # 약 27GiB가 디스크에 남는다. 30GiB면 정점이 상한의 90%라 지표가 조금만 늘어도 크기 상한이 30일 창을 자른다.
+            # 36GiB로 두어 정점을 약 75%로 낮추고 약 9GiB(하루 0.81GiB 기준 11일치)를 지표 증가 여유로 남긴다.
+            # 2026-12-06 노드 루트 디스크 여유는 약 380GB였다. 상한에 걸려 block을 지우면 PrometheusSizeRetentionTriggered가 알린다.
             # local-path는 볼륨 요청량을 강제하지 않으므로 아래 10Gi보다 크게 둔다. 실제 한도는 노드 루트 디스크다.
             # 요청량을 바꾸면 StatefulSet을 다시 만들어야 하므로 그대로 둔다.
-            retentionSize: 12GB
+            retentionSize: 36GB
             resources:
               # Cafe24 8코어 기준으로 임시 축소 전 CPU 예약량을 복원한 초기값이다.
               # 실제 scrape 부하와 query latency로 다시 조정한다.

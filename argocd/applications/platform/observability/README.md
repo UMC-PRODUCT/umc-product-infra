@@ -96,7 +96,7 @@ SecretKeySelector로 읽어 runtime 설정을 생성한다. `useExistingSecret: 
 | `monitoring-integrations` | UMC ServiceMonitor·PodMonitor·PrometheusRule | 해당 없음 |
 | `otel-collector` | 중앙 OTLP gateway | 저장하지 않음 |
 | `alloy` | 호스트 journal 수집기 | 저장하지 않음 |
-| `prometheus` | Operator·CRD, metrics, Alertmanager, node-exporter, kube-state-metrics | 14일 / 12GB 중 먼저 도달하는 조건 |
+| `prometheus` | Operator·CRD, metrics, Alertmanager, node-exporter, kube-state-metrics | 30일 / 36GB 중 먼저 도달하는 조건 |
 | `loki` | logs와 Loki ruler | 운영 90일 (`2160h`), dev·호스트 journal 30일, Preview 7일 |
 | `tempo` | traces | 7일 (`168h`) |
 | `grafana` | datasource와 dashboard 조회 | Git에서 dashboard 복원 |
@@ -111,7 +111,7 @@ SecretKeySelector로 읽어 runtime 설정을 생성한다. `useExistingSecret: 
 | Tempo | 50Gi | traces |
 | Grafana | 1Gi | local user와 Grafana 내부 DB |
 
-`local-path`는 PVC 요청량을 실제 disk quota로 강제하지 않으므로 Prometheus는 별도 12GB retention
+`local-path`는 PVC 요청량을 실제 disk quota로 강제하지 않으므로 Prometheus는 별도 36GB retention
 상한을 둔다. Loki는 디스크 크기가 아니라 수집 속도를 묶는다. 모든 환경을 합쳐 4MB/s(burst 16MB)를
 넘는 push는 429로 통째로 거부되고 `LokiDiscardedSamples` 알림이 뜬다. Collector가 모든 환경의 로그를
 한 push로 보내므로 Preview 폭주만으로 운영 로그도 거부될 수 있다. Preview를 격리하려면 Collector에서

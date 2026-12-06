@@ -624,3 +624,260 @@ tests:
       - eval_time: 20m
         alertname: HostOomKill
         exp_alerts: []
+
+  # API SLO 입력의 5xx 시계열은 운영처럼 처음 생길 때 0 없이 첫 값으로 나타난다.
+  # Micrometer는 (uri, method, status, exception) 조합이 처음 생길 때 meter를 만들고 다음 push에서 그때까지의 건수를 보낸다.
+  - interval: 1m
+    input_series:
+      # 운영 앱이 분당 100건 중 5건(5%)을 5xx로 낸다. 14.4배 기준(1.44%)을 넘는 빠른 소모다.
+      # 5xx 시계열의 첫 값은 increase가 보지 못해 1시간 비율이 5%보다 조금 낮게 나온다.
+      # dev 앱은 전부 5xx여도 SLO 대상이 아니다.
+      - series: 'http_server_requests_milliseconds_count{application="prod-umc-product", method="GET", status="200", uri="/api/v1/projects"}'
+        values: '0+95x120'
+      - series: 'http_server_requests_milliseconds_count{application="prod-umc-product", method="POST", status="500", uri="/api/v1/notifications/fcm/installations"}'
+        values: '_ 5+5x119'
+      - series: 'http_server_requests_milliseconds_count{application="dev-umc-product", method="GET", status="500", uri="/api/v1/projects"}'
+        values: '_ 100+100x119'
+    alert_rule_test:
+      - eval_time: 1m
+        alertname: ApiAvailabilityErrorBudgetBurn
+        exp_alerts: []
+      - eval_time: 10m
+        alertname: ApiAvailabilityErrorBudgetBurn
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              slo: api-availability
+              application: prod-umc-product
+            exp_annotations:
+              summary: "API 가용성 error budget을 빠르게 쓰고 있어요"
+              description: "application=prod-umc-product 의 5xx 비율이 4.762%예요. 이 속도면 30일 error budget(요청의 0.1%)을 2~5일 안에 다 써요. SLO 대시보드에서 5xx를 낸 URI와 error log를 확인해주세요."
+      - eval_time: 10m
+        alertname: ApiLatencyErrorBudgetBurn
+        exp_alerts: []
+
+  - interval: 1m
+    input_series:
+      # 새벽처럼 분당 1건(시간당 60건)이 1분부터 모두 5xx다. 요청 수 하한(1시간 70건)에는 못 미친다.
+      # 1시간 오류 건수가 8분에 7.5건으로 오류 하한(7건)을 넘고 for 2분을 지나 10분에 critical을 낸다. 첫 실패부터 9분이다.
+      - series: 'http_server_requests_milliseconds_count{application="prod-umc-product", method="GET", status="500", uri="/api/v2/gisu"}'
+        values: '_ 1+1x240'
+    alert_rule_test:
+      - eval_time: 9m
+        alertname: ApiAvailabilityErrorBudgetBurn
+        exp_alerts: []
+      - eval_time: 10m
+        alertname: ApiAvailabilityErrorBudgetBurn
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              slo: api-availability
+              application: prod-umc-product
+            exp_annotations:
+              summary: "API 가용성 error budget을 빠르게 쓰고 있어요"
+              description: "application=prod-umc-product 의 5xx 비율이 100%예요. 이 속도면 30일 error budget(요청의 0.1%)을 2~5일 안에 다 써요. SLO 대시보드에서 5xx를 낸 URI와 error log를 확인해주세요."
+
+  - interval: 1m
+    input_series:
+      # 분당 1건(시간당 60건) 중 5xx 한 건. 0 없이 1로 처음 나타나므로 increase가 이 한 건을 보지 못해 오류 건수는 0이다.
+      - series: 'http_server_requests_milliseconds_count{application="prod-umc-product", method="GET", status="200", uri="/api/v2/gisu"}'
+        values: '0+1x240'
+      - series: 'http_server_requests_milliseconds_count{application="prod-umc-product", method="POST", status="500", uri="/api/v1/notifications/fcm/installations"}'
+        values: '_x60 1x180'
+    promql_expr_test:
+      - expr: slo:sli_errors:increase1h{slo="api-availability"}
+        eval_time: 90m
+        exp_samples:
+          - labels: 'slo:sli_errors:increase1h{application="prod-umc-product", slo="api-availability"}'
+            value: 0
+    alert_rule_test:
+      - eval_time: 65m
+        alertname: ApiAvailabilityErrorBudgetBurn
+        exp_alerts: []
+      - eval_time: 90m
+        alertname: ApiAvailabilityErrorBudgetBurn
+        exp_alerts: []
+      - eval_time: 4h
+        alertname: ApiAvailabilityErrorBudgetBurn
+        exp_alerts: []
+
+  - interval: 1m
+    input_series:
+      # 위와 같은 한 건에 created-timestamp-zero-ingestion이 meter 생성 시각에 0을 넣은 모습이다.
+      # 오류 건수는 1이 되지만 요청 수 하한(70건)과 오류 하한(7건)에 모두 못 미쳐 알리지 않는다.
+      - series: 'http_server_requests_milliseconds_count{application="prod-umc-product", method="GET", status="200", uri="/api/v2/gisu"}'
+        values: '0+1x240'
+      - series: 'http_server_requests_milliseconds_count{application="prod-umc-product", method="POST", status="500", uri="/api/v1/notifications/fcm/installations"}'
+        values: '_x59 0 1x180'
+    promql_expr_test:
+      - expr: slo:sli_errors:increase1h{slo="api-availability"}
+        eval_time: 90m
+        exp_samples:
+          - labels: 'slo:sli_errors:increase1h{application="prod-umc-product", slo="api-availability"}'
+            value: 1
+    alert_rule_test:
+      - eval_time: 65m
+        alertname: ApiAvailabilityErrorBudgetBurn
+        exp_alerts: []
+      - eval_time: 90m
+        alertname: ApiAvailabilityErrorBudgetBurn
+        exp_alerts: []
+      - eval_time: 4h
+        alertname: ApiAvailabilityErrorBudgetBurn
+        exp_alerts: []
+
+  - interval: 1m
+    input_series:
+      # 분당 100건 중 0.5건(0.5%)이 5xx다. 빠른 소모 기준(6배 0.6%)에는 못 미치고 3배(0.3%)는 넘어 warning만 낸다.
+      - series: 'http_server_requests_milliseconds_count{application="prod-umc-product", method="GET", status="200", uri="/api/v1/projects"}'
+        values: '0+99.5x180'
+      - series: 'http_server_requests_milliseconds_count{application="prod-umc-product", method="POST", status="500", uri="/api/v1/notifications/fcm/installations"}'
+        values: '_ 0.5+0.5x179'
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: ApiAvailabilityErrorBudgetBurn
+        exp_alerts: []
+      - eval_time: 30m
+        alertname: ApiAvailabilityErrorBudgetBurn
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              slo: api-availability
+              application: prod-umc-product
+            exp_annotations:
+              summary: "API 가용성 error budget이 꾸준히 줄고 있어요"
+              description: "application=prod-umc-product 의 5xx 비율이 0.4917%예요. 이 속도가 이어지면 30일 error budget(요청의 0.1%)을 10~30일 안에 다 써요. SLO 대시보드에서 5xx를 낸 URI를 확인해주세요."
+
+  - interval: 1m
+    input_series:
+      # 분당 100건 중 20건이 1.07초 bucket을 넘는다. websocket upgrade(101)는 오래 열려 있어 늘 느리지만 SLO에서 빠진다.
+      - series: 'http_server_requests_milliseconds_count{application="prod-umc-product", method="GET", status="200", uri="/api/v1/projects"}'
+        values: '0+100x60'
+      - series: 'http_server_requests_milliseconds_bucket{application="prod-umc-product", method="GET", status="200", uri="/api/v1/projects", le="1073.741824"}'
+        values: '0+80x60'
+      - series: 'http_server_requests_milliseconds_count{application="prod-umc-product", method="GET", status="101", uri="/ws/**"}'
+        values: '0+1000x60'
+      - series: 'http_server_requests_milliseconds_bucket{application="prod-umc-product", method="GET", status="101", uri="/ws/**", le="1073.741824"}'
+        values: '0x60'
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: ApiLatencyErrorBudgetBurn
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              slo: api-latency
+              application: prod-umc-product
+            exp_annotations:
+              summary: "API 지연 error budget을 빠르게 쓰고 있어요"
+              description: "application=prod-umc-product 에서 1초 넘게 걸린 요청이 20%예요. 이 속도면 30일 error budget(요청의 1%)을 2~5일 안에 다 써요. SLO 대시보드에서 느린 URI와 DB·외부 호출을 확인해주세요."
+      - eval_time: 10m
+        alertname: ApiAvailabilityErrorBudgetBurn
+        exp_alerts: []
+
+  - interval: 1m
+    input_series:
+      # 5xx가 없는 동안 가용성 오류 비율과 건수는 빈 결과가 아니라 0이다.
+      # 101과 actuator 경로는 5xx·느린 요청이어도 SLO 분자·분모에 들어가지 않는다.
+      - series: 'http_server_requests_milliseconds_count{application="prod-umc-product", method="GET", status="200", uri="/api/v1/projects"}'
+        values: '0+100x180'
+      - series: 'http_server_requests_milliseconds_bucket{application="prod-umc-product", method="GET", status="200", uri="/api/v1/projects", le="1073.741824"}'
+        values: '0+100x180'
+      - series: 'http_server_requests_milliseconds_count{application="prod-umc-product", method="GET", status="503", uri="/actuator/health"}'
+        values: '0+50x180'
+      - series: 'http_server_requests_milliseconds_bucket{application="prod-umc-product", method="GET", status="503", uri="/actuator/health", le="1073.741824"}'
+        values: '0x180'
+      - series: 'http_server_requests_milliseconds_count{application="prod-umc-product", method="GET", status="101", uri="/ws/**"}'
+        values: '0+1000x180'
+      - series: 'http_server_requests_milliseconds_bucket{application="prod-umc-product", method="GET", status="101", uri="/ws/**", le="1073.741824"}'
+        values: '0x180'
+    promql_expr_test:
+      - expr: slo:sli_error:ratio_rate1h
+        eval_time: 2h
+        exp_samples:
+          - labels: 'slo:sli_error:ratio_rate1h{application="prod-umc-product", slo="api-availability"}'
+            value: 0
+          - labels: 'slo:sli_error:ratio_rate1h{application="prod-umc-product", slo="api-latency"}'
+            value: 0
+      - expr: slo:sli_errors:increase1h
+        eval_time: 2h
+        exp_samples:
+          - labels: 'slo:sli_errors:increase1h{application="prod-umc-product", slo="api-availability"}'
+            value: 0
+          - labels: 'slo:sli_errors:increase1h{application="prod-umc-product", slo="api-latency"}'
+            value: 0
+      - expr: slo:sli_requests:increase1h
+        eval_time: 2h
+        exp_samples:
+          - labels: 'slo:sli_requests:increase1h{application="prod-umc-product"}'
+            value: 6000
+      - expr: slo:sli_error:ratio_rate30d
+        eval_time: 2h
+        exp_samples:
+          - labels: 'slo:sli_error:ratio_rate30d{application="prod-umc-product", slo="api-availability"}'
+            value: 0
+          - labels: 'slo:sli_error:ratio_rate30d{application="prod-umc-product", slo="api-latency"}'
+            value: 0
+
+  - interval: 1m
+    input_series:
+      # 30일 비율은 5분마다 남긴 건수의 합으로 계산한다. 분당 200건 중 5xx 2건(1%), 1.07초 초과 6건(3%)이다.
+      - series: 'http_server_requests_milliseconds_count{application="prod-umc-product", method="GET", status="200", uri="/api/v1/projects"}'
+        values: '0+198x180'
+      - series: 'http_server_requests_milliseconds_bucket{application="prod-umc-product", method="GET", status="200", uri="/api/v1/projects", le="1073.741824"}'
+        values: '0+192x180'
+      - series: 'http_server_requests_milliseconds_count{application="prod-umc-product", method="POST", status="500", uri="/api/v1/notifications/fcm/installations"}'
+        values: '0+2x180'
+      - series: 'http_server_requests_milliseconds_bucket{application="prod-umc-product", method="POST", status="500", uri="/api/v1/notifications/fcm/installations", le="1073.741824"}'
+        values: '0+2x180'
+    promql_expr_test:
+      - expr: slo:sli_requests:increase5m
+        eval_time: 2h
+        exp_samples:
+          - labels: 'slo:sli_requests:increase5m{application="prod-umc-product"}'
+            value: 1000
+      # 1일 건수는 5분 기록을 겹치지 않게 더한 값이라 시작부터 2시간 동안의 건수와 같다.
+      - expr: slo:sli_requests:increase1d
+        eval_time: 2h
+        exp_samples:
+          - labels: 'slo:sli_requests:increase1d{application="prod-umc-product"}'
+            value: 24000
+      - expr: slo:sli_error:ratio_rate30d
+        eval_time: 2h
+        exp_samples:
+          - labels: 'slo:sli_error:ratio_rate30d{application="prod-umc-product", slo="api-availability"}'
+            value: 0.01
+          - labels: 'slo:sli_error:ratio_rate30d{application="prod-umc-product", slo="api-latency"}'
+            value: 0.03
+
+  - interval: 1m
+    input_series:
+      # 30분에 크기 상한 때문에 block 하나를 지웠다. 1시간 뒤에는 풀린다.
+      - series: 'prometheus_tsdb_size_retentions_total{job="prometheus-kube-prometheus-prometheus", instance="10.42.0.187:9090"}'
+        values: '0x30 1x120'
+    alert_rule_test:
+      - eval_time: 20m
+        alertname: PrometheusSizeRetentionTriggered
+        exp_alerts: []
+      - eval_time: 35m
+        alertname: PrometheusSizeRetentionTriggered
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              job: prometheus-kube-prometheus-prometheus
+              instance: 10.42.0.187:9090
+            exp_annotations:
+              summary: "Prometheus가 크기 상한 때문에 오래된 block을 지웠어요"
+              description: "instance=10.42.0.187:9090 에서 크기 상한(retentionSize) 때문에 오래된 block이 지워졌어요. API SLO 30일 창이 짧아졌을 수 있어요. retentionSize와 노드 디스크 여유를 확인해주세요."
+      - eval_time: 2h
+        alertname: PrometheusSizeRetentionTriggered
+        exp_alerts: []
+
+  - interval: 1m
+    input_series:
+      # 시간 retention만 block을 지우는 평소 상태다. 저장 용량이 상한에 얼마나 가깝든 counter가 그대로라 알리지 않는다.
+      - series: 'prometheus_tsdb_size_retentions_total{job="prometheus-kube-prometheus-prometheus", instance="10.42.0.187:9090"}'
+        values: '0x180'
+    alert_rule_test:
+      - eval_time: 3h
+        alertname: PrometheusSizeRetentionTriggered
+        exp_alerts: []
