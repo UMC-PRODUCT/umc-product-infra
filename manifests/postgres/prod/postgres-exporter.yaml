@@ -103,9 +103,17 @@ spec:
           image: quay.io/prometheuscommunity/postgres-exporter:v0.20.1@sha256:ac5ec343104fae0e2d84a27bb8d69b38430a11910c5382cad85d478d2bab713e
           imagePullPolicy: IfNotPresent
           args:
-            # custom query/stat_statements collector를 사용하지 않아 SQL 원문을 노출하지 않는다.
+            # custom query collector는 쓰지 않는다.
             - --config.file=/etc/postgres-exporter/postgres_exporter.yml
             - --log.level=info
+            # 쿼리별 통계(pg_stat_statements). 플래그는 v0.20.1 collector/pg_stat_statements.go 기준이다.
+            # include_query는 기본값(false)을 유지한다. SQL 원문을 읽지도 라벨로 내보내지도 않고
+            # user·datname·queryid 라벨만 쓴다. 원문은 runbook의 queryid 조회로 DB에서 직접 본다.
+            # 누적 실행 시간 상위 limit개만 내보낸다. 지표 5종 x 50개 = 최대 250 series다.
+            - --collector.stat_statements
+            - --collector.stat_statements.limit=50
+            # exporter 자신의 수집 쿼리는 상위 목록에서 뺀다.
+            - --collector.stat_statements.exclude_users=umc_product_exporter
           ports:
             - name: metrics
               containerPort: 9187

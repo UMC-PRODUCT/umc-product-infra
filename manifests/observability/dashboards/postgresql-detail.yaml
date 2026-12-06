@@ -40,7 +40,7 @@ data:
           }
         ],
         "cursorSync": "Crosshair",
-        "description": "운영 DB 연결이 부족하거나 DB가 느릴 때 연다. [PROD ONLY] 운영 클러스터의 PostgreSQL 전용 상세 대시보드. postgres-exporter DB 내부 지표와 kube-state-metrics의 선언 상태를 보여준다. dev에는 이 exporter가 없으므로 dev 데이터로 해석하지 않는다.",
+        "description": "운영 DB 연결이 부족하거나 DB가 느릴 때 연다. [PROD ONLY] 운영 클러스터의 PostgreSQL 전용 상세 대시보드. postgres-exporter DB 내부 지표·쿼리별 통계(pg_stat_statements)와 kube-state-metrics의 선언 상태를 보여준다. dev에는 이 exporter가 없으므로 dev 데이터로 해석하지 않는다.",
         "editable": true,
         "elements": {
           "panel-100": {
@@ -390,6 +390,235 @@ data:
                       "values": false
                     },
                     "textMode": "auto"
+                  }
+                },
+                "version": "13.0.1"
+              }
+            }
+          },
+          "panel-110": {
+            "kind": "Panel",
+            "spec": {
+              "data": {
+                "kind": "QueryGroup",
+                "spec": {
+                  "queries": [
+                    {
+                      "kind": "PanelQuery",
+                      "spec": {
+                        "hidden": false,
+                        "query": {
+                          "datasource": {
+                            "name": "prometheus"
+                          },
+                          "group": "prometheus",
+                          "kind": "DataQuery",
+                          "spec": {
+                            "editorMode": "code",
+                            "expr": "topk(10, sum by (user, queryid) (increase(pg_stat_statements_seconds_total{job=\"postgres-exporter\", datname=\"umc_product\"}[$__range])) > 0)",
+                            "instant": true,
+                            "legendFormat": "{{queryid}} · {{user}}",
+                            "range": false
+                          },
+                          "version": "v0"
+                        },
+                        "refId": "A"
+                      }
+                    }
+                  ],
+                  "queryOptions": {},
+                  "transformations": []
+                }
+              },
+              "description": "실행 시간 합계(호출 수 x 평균)가 큰 쿼리 상위 10개입니다. DB 시간을 가장 많이 쓴 곳이라 튜닝 효과가 가장 큽니다. [prod-only] umc_product의 pg_stat_statements를 대시보드 시간 범위 동안 늘어난 양으로 셉니다. exporter는 누적 실행 시간 상위 50개 쿼리만 수집하므로 순위는 그 50개 안에서 매긴 것이고, 범위 중간에 상위 50개에 든 쿼리는 실제보다 작게 보입니다. 라벨은 queryid와 실행 role뿐입니다. SQL 원문은 docs/runbooks/postgres-query-stats.md의 queryid 조회로 DB에서 확인합니다.",
+              "id": 110,
+              "links": [],
+              "title": "총 실행 시간 상위 쿼리",
+              "vizConfig": {
+                "group": "bargauge",
+                "kind": "VizConfig",
+                "spec": {
+                  "fieldConfig": {
+                    "defaults": {
+                      "color": {
+                        "fixedColor": "orange",
+                        "mode": "fixed"
+                      },
+                      "min": 0,
+                      "unit": "s"
+                    },
+                    "overrides": []
+                  },
+                  "options": {
+                    "displayMode": "basic",
+                    "maxVizHeight": 24,
+                    "minVizHeight": 24,
+                    "minVizWidth": 8,
+                    "namePlacement": "left",
+                    "orientation": "horizontal",
+                    "reduceOptions": {
+                      "calcs": [
+                        "lastNotNull"
+                      ],
+                      "fields": "",
+                      "values": false
+                    },
+                    "showUnfilled": true,
+                    "sizing": "manual",
+                    "valueMode": "color"
+                  }
+                },
+                "version": "13.0.1"
+              }
+            }
+          },
+          "panel-111": {
+            "kind": "Panel",
+            "spec": {
+              "data": {
+                "kind": "QueryGroup",
+                "spec": {
+                  "queries": [
+                    {
+                      "kind": "PanelQuery",
+                      "spec": {
+                        "hidden": false,
+                        "query": {
+                          "datasource": {
+                            "name": "prometheus"
+                          },
+                          "group": "prometheus",
+                          "kind": "DataQuery",
+                          "spec": {
+                            "editorMode": "code",
+                            "expr": "topk(10, sum by (user, queryid) (increase(pg_stat_statements_calls_total{job=\"postgres-exporter\", datname=\"umc_product\"}[$__range])) > 0)",
+                            "instant": true,
+                            "legendFormat": "{{queryid}} · {{user}}",
+                            "range": false
+                          },
+                          "version": "v0"
+                        },
+                        "refId": "A"
+                      }
+                    }
+                  ],
+                  "queryOptions": {},
+                  "transformations": []
+                }
+              },
+              "description": "실행 횟수가 많은 쿼리 상위 10개입니다. 한 번은 빨라도 자주 불리면 N+1이나 캐시 누락을 의심합니다. [prod-only] umc_product의 pg_stat_statements를 대시보드 시간 범위 동안 늘어난 양으로 셉니다. exporter는 누적 실행 시간 상위 50개 쿼리만 수집하므로 순위는 그 50개 안에서 매긴 것이고, 범위 중간에 상위 50개에 든 쿼리는 실제보다 작게 보입니다. 라벨은 queryid와 실행 role뿐입니다. SQL 원문은 docs/runbooks/postgres-query-stats.md의 queryid 조회로 DB에서 확인합니다.",
+              "id": 111,
+              "links": [],
+              "title": "호출 수 상위 쿼리",
+              "vizConfig": {
+                "group": "bargauge",
+                "kind": "VizConfig",
+                "spec": {
+                  "fieldConfig": {
+                    "defaults": {
+                      "color": {
+                        "fixedColor": "blue",
+                        "mode": "fixed"
+                      },
+                      "decimals": 0,
+                      "min": 0,
+                      "unit": "short"
+                    },
+                    "overrides": []
+                  },
+                  "options": {
+                    "displayMode": "basic",
+                    "maxVizHeight": 24,
+                    "minVizHeight": 24,
+                    "minVizWidth": 8,
+                    "namePlacement": "left",
+                    "orientation": "horizontal",
+                    "reduceOptions": {
+                      "calcs": [
+                        "lastNotNull"
+                      ],
+                      "fields": "",
+                      "values": false
+                    },
+                    "showUnfilled": true,
+                    "sizing": "manual",
+                    "valueMode": "color"
+                  }
+                },
+                "version": "13.0.1"
+              }
+            }
+          },
+          "panel-112": {
+            "kind": "Panel",
+            "spec": {
+              "data": {
+                "kind": "QueryGroup",
+                "spec": {
+                  "queries": [
+                    {
+                      "kind": "PanelQuery",
+                      "spec": {
+                        "hidden": false,
+                        "query": {
+                          "datasource": {
+                            "name": "prometheus"
+                          },
+                          "group": "prometheus",
+                          "kind": "DataQuery",
+                          "spec": {
+                            "editorMode": "code",
+                            "expr": "topk(10, sum by (user, queryid) (increase(pg_stat_statements_seconds_total{job=\"postgres-exporter\", datname=\"umc_product\"}[$__range])) / (sum by (user, queryid) (increase(pg_stat_statements_calls_total{job=\"postgres-exporter\", datname=\"umc_product\"}[$__range])) > 0))",
+                            "instant": true,
+                            "legendFormat": "{{queryid}} · {{user}}",
+                            "range": false
+                          },
+                          "version": "v0"
+                        },
+                        "refId": "A"
+                      }
+                    }
+                  ],
+                  "queryOptions": {},
+                  "transformations": []
+                }
+              },
+              "description": "범위 안 실행 시간 증가량을 호출 수 증가량으로 나눈 한 번당 평균 시간 상위 10개입니다. 호출이 적은 쿼리는 한두 번의 느린 실행에 크게 흔들립니다. [prod-only] umc_product의 pg_stat_statements를 대시보드 시간 범위 동안 늘어난 양으로 셉니다. exporter는 누적 실행 시간 상위 50개 쿼리만 수집하므로 순위는 그 50개 안에서 매긴 것이고, 범위 중간에 상위 50개에 든 쿼리는 실제보다 작게 보입니다. 라벨은 queryid와 실행 role뿐입니다. SQL 원문은 docs/runbooks/postgres-query-stats.md의 queryid 조회로 DB에서 확인합니다.",
+              "id": 112,
+              "links": [],
+              "title": "평균 실행 시간 상위 쿼리",
+              "vizConfig": {
+                "group": "bargauge",
+                "kind": "VizConfig",
+                "spec": {
+                  "fieldConfig": {
+                    "defaults": {
+                      "color": {
+                        "fixedColor": "red",
+                        "mode": "fixed"
+                      },
+                      "min": 0,
+                      "unit": "s"
+                    },
+                    "overrides": []
+                  },
+                  "options": {
+                    "displayMode": "basic",
+                    "maxVizHeight": 24,
+                    "minVizHeight": 24,
+                    "minVizWidth": 8,
+                    "namePlacement": "left",
+                    "orientation": "horizontal",
+                    "reduceOptions": {
+                      "calcs": [
+                        "lastNotNull"
+                      ],
+                      "fields": "",
+                      "values": false
+                    },
+                    "showUnfilled": true,
+                    "sizing": "manual",
+                    "valueMode": "color"
                   }
                 },
                 "version": "13.0.1"
@@ -1181,6 +1410,59 @@ data:
                     }
                   },
                   "title": "[PROD ONLY] 🐘 PostgreSQL — Exporter Metrics"
+                }
+              },
+              {
+                "kind": "RowsLayoutRow",
+                "spec": {
+                  "collapse": false,
+                  "layout": {
+                    "kind": "GridLayout",
+                    "spec": {
+                      "items": [
+                        {
+                          "kind": "GridLayoutItem",
+                          "spec": {
+                            "element": {
+                              "kind": "ElementReference",
+                              "name": "panel-110"
+                            },
+                            "height": 10,
+                            "width": 8,
+                            "x": 0,
+                            "y": 0
+                          }
+                        },
+                        {
+                          "kind": "GridLayoutItem",
+                          "spec": {
+                            "element": {
+                              "kind": "ElementReference",
+                              "name": "panel-111"
+                            },
+                            "height": 10,
+                            "width": 8,
+                            "x": 8,
+                            "y": 0
+                          }
+                        },
+                        {
+                          "kind": "GridLayoutItem",
+                          "spec": {
+                            "element": {
+                              "kind": "ElementReference",
+                              "name": "panel-112"
+                            },
+                            "height": 10,
+                            "width": 8,
+                            "x": 16,
+                            "y": 0
+                          }
+                        }
+                      ]
+                    }
+                  },
+                  "title": "[PROD ONLY] 🔎 PostgreSQL — Query Statistics (pg_stat_statements)"
                 }
               },
               {

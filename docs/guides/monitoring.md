@@ -155,7 +155,8 @@ trace가 없으면 시간 범위·서비스 이름·trace ID를 먼저 확인하
 ### PostgreSQL·호스트·PVC
 
 `PostgreSQL Detail — Production Only`는 production 전용이다. `postgres-exporter`의
-접속 수·최대 접속·DB 용량·transaction·cache hit·lock과 `kube-state-metrics`의 `db` namespace
+접속 수·최대 접속·DB 용량·transaction·cache hit·lock, 쿼리별 통계(`pg_stat_statements`의
+총 실행 시간·호출 수·평균 실행 시간 상위 10개)와 `kube-state-metrics`의 `db` namespace
 Pod/StatefulSet 상태·CPU/memory request/limit·PVC 요청 용량을 함께 보여준다.
 
 DB 상세의 CPU·memory는 Kubernetes에 선언한 예약/limit이다. 실제 Pod 사용량은 Kubernetes

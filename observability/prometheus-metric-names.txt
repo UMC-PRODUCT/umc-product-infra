@@ -108,6 +108,8 @@ pg_stat_database_deadlocks
 pg_stat_database_temp_bytes
 pg_stat_database_xact_commit
 pg_stat_database_xact_rollback
+pg_stat_statements_calls_total  # postgres-exporter stat_statements collector가 DB 재시작(pg_stat_statements preload) 뒤에 낸다
+pg_stat_statements_seconds_total  # postgres-exporter stat_statements collector가 DB 재시작(pg_stat_statements preload) 뒤에 낸다
 pg_up
 process_cpu_usage
 process_files_max
