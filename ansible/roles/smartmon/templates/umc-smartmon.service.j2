@@ -1,10 +1,12 @@
 # Ansible smartmon 역할이 관리한다. 서버에서 직접 고치지 않는다.
 [Unit]
-Description=Write SMART disk metrics for the node-exporter textfile collector
+Description=Write SMART disk and failed systemd unit metrics for the node-exporter textfile collector
 
 [Service]
 Type=oneshot
 ExecStart=/usr/bin/python3 -I {{ smartmon_script_path }} {{ smartmon_textfile_dir }}/smartmon.prom
+# failed systemd unit 목록도 같은 주기로 쓴다. node-exporter systemd collector는 AppArmor가 dbus를 막아 쓰지 않는다.
+ExecStart=/usr/bin/python3 -I {{ smartmon_systemd_script_path }} {{ smartmon_textfile_dir }}/systemd.prom
 # smartctl은 root로 디스크 장치를 직접 연다. PrivateDevices는 장치를 숨기므로 켜지 않는다.
 NoNewPrivileges=true
 ProtectSystem=strict

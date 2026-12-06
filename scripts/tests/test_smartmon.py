@@ -169,15 +169,51 @@ class SmartmonWiringContractTests(unittest.TestCase):
         self.assertIn("{{ smartmon_textfile_dir }}/smartmon.prom", service)
         self.assertIn("ReadWritePaths={{ smartmon_textfile_dir }}", service)
 
-    def test_systemd_collector_reaches_the_host_bus_without_new_privileges(self) -> None:
+    # containerd 기본 AppArmor 프로필이 dbus 호출을 막아 systemd collector는 켜지 않고 textfile로 받는다.
+    def test_failed_units_come_from_the_textfile_not_the_systemd_collector(self) -> None:
         values = node_exporter_values()
-        self.assertIn("--collector.systemd", values["extraArgs"])
-        self.assertEqual(
-            values["env"]["DBUS_SYSTEM_BUS_ADDRESS"], "unix:path=/host/root/run/dbus/system_bus_socket"
-        )
+        self.assertNotIn("--collector.systemd", values["extraArgs"])
+        self.assertNotIn("env", values)
         self.assertEqual(values["containerSecurityContext"]["capabilities"]["drop"], ["ALL"])
         self.assertIs(values["containerSecurityContext"]["readOnlyRootFilesystem"], True)
         self.assertNotIn("extraHostVolumeMounts", values)
+        service = (ROLE / "templates" / "umc-smartmon.service.j2").read_text(encoding="utf-8")
+        self.assertIn("{{ smartmon_systemd_script_path }} {{ smartmon_textfile_dir }}/systemd.prom", service)
+
+
+systemd_spec = importlib.util.spec_from_file_location(
+    "systemd_failed_textfile", ROLE / "files" / "systemd-failed-textfile.py"
+)
+assert systemd_spec and systemd_spec.loader
+systemd_failed = importlib.util.module_from_spec(systemd_spec)
+systemd_spec.loader.exec_module(systemd_failed)
+
+
+class SystemdFailedTextfileTests(unittest.TestCase):
+    def test_no_failed_units_still_reports_zero_and_timestamp(self) -> None:
+        text = systemd_failed.render(systemd_failed.failed_units(""), 1796544209)
+        self.assertIn("host_systemd_failed_units 0\n", text)
+        self.assertIn("host_systemd_run_timestamp_seconds 1796544209\n", text)
+        self.assertNotIn("host_systemd_unit_failed{", text)
+
+    def test_failed_units_are_listed_once_by_name(self) -> None:
+        listing = (
+            "umc-smartmon.service loaded failed failed Write SMART disk metrics\n"
+            "logrotate.service    loaded failed failed Rotate log files\n"
+            "umc-smartmon.service loaded failed failed Write SMART disk metrics\n"
+        )
+        text = systemd_failed.render(systemd_failed.failed_units(listing), 1)
+        self.assertIn('host_systemd_unit_failed{name="logrotate.service"} 1\n', text)
+        self.assertIn('host_systemd_unit_failed{name="umc-smartmon.service"} 1\n', text)
+        self.assertIn("host_systemd_failed_units 2\n", text)
+
+    def test_output_passes_promtool_check_metrics(self) -> None:
+        promtool = shutil.which("promtool")
+        if promtool is None:
+            self.skipTest("promtool not installed")
+        text = systemd_failed.render(["a.service"], 1)
+        result = subprocess.run([promtool, "check", "metrics"], input=text, capture_output=True, text=True)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
     def test_overriding_extra_args_keeps_the_filesystem_excludes(self) -> None:
         args = node_exporter_values()["extraArgs"]

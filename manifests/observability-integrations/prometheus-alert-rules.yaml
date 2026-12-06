@@ -225,17 +225,28 @@ spec:
             summary: "디스크가 서버에서 사라졌어요"
             description: "instance={{ $labels.instance }} 에서 smartctl이 찾은 디스크가 {{ printf \"%.0f\" $value }}개로 지난 7일보다 줄었어요. lsblk와 커널 로그로 어떤 디스크가 빠졌는지 확인하고 /backup 마운트 상태를 봐주세요."
 
-        # 실패한 systemd 서비스는 chart 기본 규칙 NodeSystemdServiceFailed가 알린다.
-        # dbus에 붙지 못하면 그 지표가 사라져 기본 규칙도 조용해지므로 collector 실패를 따로 본다.
-        # textfile collector는 실패해도 success가 1이고, chart 기본 NodeTextFileCollectorScrapeError가 맡는다.
-        - alert: HostSystemdCollectorFailed
-          expr: node_scrape_collector_success{job="node-exporter", collector="systemd"} == 0
-          for: 30m
+        # 실패한 systemd unit은 smartmon timer가 textfile로 쓴다. node-exporter systemd collector는
+        # containerd 기본 AppArmor 프로필(cri-containerd.apparmor.d)이 dbus 호출을 막아 쓰지 않는다.
+        - alert: HostSystemdUnitFailed
+          expr: max without (pod, container, endpoint, service) (host_systemd_unit_failed{job="node-exporter"}) == 1
+          for: 10m
           labels:
             severity: warning
           annotations:
-            summary: "서버 systemd 서비스 상태를 읽지 못해요"
-            description: "instance={{ $labels.instance }} 의 node-exporter가 30분 넘게 systemd 상태를 읽지 못했어요. 그동안 실패한 서비스 알림(NodeSystemdServiceFailed)이 울리지 않아요. node-exporter 로그에서 dbus 연결 오류를 확인해주세요."
+            summary: "서버 서비스가 실패 상태예요"
+            description: "instance={{ $labels.instance }} 의 {{ $labels.name }} 가 10분 넘게 failed 상태예요. 서버에서 systemctl status {{ $labels.name }} 와 journalctl -u {{ $labels.name }} 를 확인해주세요."
+
+        - alert: HostSystemdMetricsMissing
+          expr: |
+            absent(host_systemd_run_timestamp_seconds{job="node-exporter"})
+            or
+            (time() - host_systemd_run_timestamp_seconds{job="node-exporter"} > 3600)
+          for: 10m
+          labels:
+            severity: warning
+          annotations:
+            summary: "실패한 서비스 지표가 1시간 넘게 갱신되지 않아요"
+            description: "systemd textfile이 없거나 오래됐어요. 그동안 HostSystemdUnitFailed가 울리지 않아요. 서버에서 systemctl status umc-smartmon.service 와 /var/lib/node-exporter/textfile/systemd.prom 을 확인하고, 없으면 ansible/playbooks/smartmon.yml을 적용해주세요."
 
     - name: umc-product.api
       rules:

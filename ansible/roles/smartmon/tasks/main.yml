@@ -24,13 +24,16 @@
     - "{{ smartmon_textfile_dir }}"
 
 # smartctl JSON을 읽어 textfile 형식으로 쓰는 스크립트다. 바뀌면 바로 한 번 수집한다.
-- name: Install the SMART textfile writer
+- name: Install the SMART and failed systemd unit textfile writers
   ansible.builtin.copy:
-    src: smartmon-textfile.py
-    dest: "{{ smartmon_script_path }}"
+    src: "{{ item.src }}"
+    dest: "{{ item.dest }}"
     owner: root
     group: root
     mode: '0755'
+  loop:
+    - { src: smartmon-textfile.py, dest: "{{ smartmon_script_path }}" }
+    - { src: systemd-failed-textfile.py, dest: "{{ smartmon_systemd_script_path }}" }
   notify: Collect SMART metrics now
 
 # 10분마다 스크립트를 실행하는 oneshot service와 timer다.

@@ -62,10 +62,8 @@ tests:
         values: '1x120'
       - series: 'smartmon_device_read_ok{job="node-exporter", instance="node-1", device="sdb"}'
         values: '1x10 0x110'
-      - series: 'node_scrape_collector_success{job="node-exporter", instance="node-1", collector="systemd"}'
-        values: '1x10 0x110'
-      - series: 'node_scrape_collector_success{job="node-exporter", instance="node-1", collector="textfile"}'
-        values: '0x120'
+      - series: 'host_systemd_unit_failed{job="node-exporter", instance="node-1", name="umc-smartmon.service"}'
+        values: '_x10 1x110'
     alert_rule_test:
       - eval_time: 29m
         alertname: HostDiskSmartFailed
@@ -113,20 +111,20 @@ tests:
             exp_annotations:
               summary: "디스크 SMART를 읽지 못해요"
               description: "instance=node-1 의 sdb 를 smartctl이 30분 넘게 읽지 못했어요. 디스크가 응답하지 않을 수 있으니 서버에서 sudo smartctl -a /dev/sdb 와 커널 로그를 확인해주세요."
-      - eval_time: 40m
-        alertname: HostSystemdCollectorFailed
+      - eval_time: 19m
+        alertname: HostSystemdUnitFailed
         exp_alerts: []
-      - eval_time: 42m
-        alertname: HostSystemdCollectorFailed
+      - eval_time: 21m
+        alertname: HostSystemdUnitFailed
         exp_alerts:
           - exp_labels:
               severity: warning
               job: node-exporter
               instance: node-1
-              collector: systemd
+              name: umc-smartmon.service
             exp_annotations:
-              summary: "서버 systemd 서비스 상태를 읽지 못해요"
-              description: "instance=node-1 의 node-exporter가 30분 넘게 systemd 상태를 읽지 못했어요. 그동안 실패한 서비스 알림(NodeSystemdServiceFailed)이 울리지 않아요. node-exporter 로그에서 dbus 연결 오류를 확인해주세요."
+              summary: "서버 서비스가 실패 상태예요"
+              description: "instance=node-1 의 umc-smartmon.service 가 10분 넘게 failed 상태예요. 서버에서 systemctl status umc-smartmon.service 와 journalctl -u umc-smartmon.service 를 확인해주세요."
 
   # 오래 0이 아닌 채 머문 섹터 수는 알리지 않고, 늘어난 재할당 섹터와 새 대기 섹터만 알린다.
   - interval: 1m
@@ -188,6 +186,18 @@ tests:
             exp_annotations:
               summary: "디스크 SMART 지표가 1시간 넘게 갱신되지 않아요"
               description: "smartmon textfile이 없거나 오래됐어요. 서버에서 systemctl status umc-smartmon.timer umc-smartmon.service 와 /var/lib/node-exporter/textfile/smartmon.prom 을 확인하고, 없으면 ansible/playbooks/smartmon.yml을 적용해주세요."
+      - eval_time: 9m
+        alertname: HostSystemdMetricsMissing
+        exp_alerts: []
+      - eval_time: 11m
+        alertname: HostSystemdMetricsMissing
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              job: node-exporter
+            exp_annotations:
+              summary: "실패한 서비스 지표가 1시간 넘게 갱신되지 않아요"
+              description: "systemd textfile이 없거나 오래됐어요. 그동안 HostSystemdUnitFailed가 울리지 않아요. 서버에서 systemctl status umc-smartmon.service 와 /var/lib/node-exporter/textfile/systemd.prom 을 확인하고, 없으면 ansible/playbooks/smartmon.yml을 적용해주세요."
       - eval_time: 75m
         alertname: HostDiskMissing
         exp_alerts: []

@@ -88,7 +88,9 @@ node_pressure_memory_stalled_seconds_total
 node_pressure_memory_waiting_seconds_total
 node_scrape_collector_duration_seconds
 node_scrape_collector_success
-node_systemd_unit_state  # node-exporter systemd collector를 켠 뒤 생긴다
+host_systemd_failed_units  # smartmon timer가 textfile로 쓴다
+host_systemd_run_timestamp_seconds  # smartmon timer가 textfile로 쓴다
+host_systemd_unit_failed  # failed unit이 있을 때만 생긴다
 node_time_seconds
 node_time_zone_offset_seconds
 node_uname_info
