@@ -1,0 +1,14 @@
+# Ansible smartmon 역할이 관리한다. 서버에서 직접 고치지 않는다.
+[Unit]
+Description=Write SMART disk metrics for the node-exporter textfile collector
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 -I {{ smartmon_script_path }} {{ smartmon_textfile_dir }}/smartmon.prom
+# smartctl은 root로 디스크 장치를 직접 연다. PrivateDevices는 장치를 숨기므로 켜지 않는다.
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ReadWritePaths={{ smartmon_textfile_dir }}
+TimeoutStartSec=5min

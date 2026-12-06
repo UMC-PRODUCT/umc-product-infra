@@ -1,0 +1,10 @@
+# Ansible smartmon 역할이 관리한다. 서버에서 직접 고치지 않는다.
+[Unit]
+Description=Collect SMART disk metrics periodically
+
+[Timer]
+OnCalendar={{ smartmon_on_calendar }}
+AccuracySec=1min
+
+[Install]
+WantedBy=timers.target

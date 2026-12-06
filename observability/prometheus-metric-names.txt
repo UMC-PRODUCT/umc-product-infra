@@ -88,6 +88,7 @@ node_pressure_memory_stalled_seconds_total
 node_pressure_memory_waiting_seconds_total
 node_scrape_collector_duration_seconds
 node_scrape_collector_success
+node_systemd_unit_state  # node-exporter systemd collector를 켠 뒤 생긴다
 node_time_seconds
 node_time_zone_offset_seconds
 node_uname_info
@@ -111,6 +112,12 @@ process_files_max
 process_files_open
 process_start_time_seconds
 process_uptime_milliseconds
+smartmon_device_smart_passed  # Ansible smartmon 역할을 서버에 적용한 뒤 생긴다
+smartmon_offline_uncorrectable_sectors  # Ansible smartmon 역할을 서버에 적용한 뒤 생긴다
+smartmon_pending_sectors  # Ansible smartmon 역할을 서버에 적용한 뒤 생긴다
+smartmon_reallocated_sectors  # Ansible smartmon 역할을 서버에 적용한 뒤 생긴다
+smartmon_run_timestamp_seconds  # Ansible smartmon 역할을 서버에 적용한 뒤 생긴다
+smartmon_wear_used_percent  # Ansible smartmon 역할을 서버에 적용한 뒤 생긴다
 system_cpu_count
 system_cpu_usage
 tomcat_sessions_active_current

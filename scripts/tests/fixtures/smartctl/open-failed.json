@@ -1,0 +1,38 @@
+{
+  "json_format_version": [
+    1,
+    0
+  ],
+  "smartctl": {
+    "version": [
+      7,
+      2
+    ],
+    "svn_revision": "5155",
+    "platform_info": "x86_64-linux-5.15.0-126-generic",
+    "build_info": "(local build)",
+    "argv": [
+      "smartctl",
+      "--json",
+      "--info",
+      "--health",
+      "--attributes",
+      "--device",
+      "sat",
+      "/dev/sdb"
+    ],
+    "exit_status": 2,
+    "messages": [
+      {
+        "string": "Smartctl open device: /dev/sdb failed: No such device",
+        "severity": "error"
+      }
+    ]
+  },
+  "device": {
+    "name": "/dev/sdb",
+    "info_name": "/dev/sdb",
+    "type": "sat",
+    "protocol": "ATA"
+  }
+}

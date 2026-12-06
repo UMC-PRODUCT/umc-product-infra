@@ -1,0 +1,7 @@
+---
+# node-exporter DaemonSet은 호스트 루트를 /host/root에 읽기 전용으로 마운트하고
+# --collector.textfile.directory=/host/root/<이 경로>를 읽는다. 바꿀 때 prometheus.yaml도 함께 바꾼다.
+smartmon_textfile_dir: /var/lib/node-exporter/textfile
+smartmon_script_path: /usr/local/libexec/umc-smartmon/smartmon-textfile.py
+# 알림의 stale 기준(1시간)보다 충분히 짧게 둔다.
+smartmon_on_calendar: "*:0/10"
