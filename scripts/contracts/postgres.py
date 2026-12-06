@@ -229,6 +229,14 @@ def validate_exporter(exporter: Exporter) -> list[dict]:
     deployment = resource(resources, "Deployment")
     pod = deployment["spec"]["template"]["spec"]
     container = pod["containers"][0]
+    args = container.get("args", [])
+    # SQL 원문은 개인정보 literal을 담을 수 있고 라벨이 길어져 series가 늘어난다. queryid로만 내보낸다.
+    require(
+        not any("stat_statements.include_query" in arg for arg in args),
+        f"{environment}: exporter must not export SQL text; keep stat_statements on queryid labels",
+    )
+    if environment == "prod":
+        validate_query_statistics(directory, args, role_script)
     labels = {"app.kubernetes.io/name": exporter.name, "app.kubernetes.io/component": "metrics"}
     require(
         deployment["metadata"]["name"] == exporter.name
@@ -333,6 +341,34 @@ def validate_exporter(exporter: Exporter) -> list[dict]:
         f"{environment}: exporter metrics ingress restricted to Prometheus",
     )
     return resources
+
+
+# 쿼리별 통계는 DB preload·extension·exporter collector가 함께 있어야 채워진다.
+# 하나만 빠져도 대시보드가 비므로 셋을 같이 고정하고, 상위 N개 제한으로 series 수를 묶는다.
+def validate_query_statistics(directory: Path, exporter_args: list[str], role_script: str) -> None:
+    statefulset = resource(yaml_documents(directory / "statefulset.yaml"), "StatefulSet")
+    database_args = statefulset["spec"]["template"]["spec"]["containers"][0].get("args", [])
+    preload = [
+        arg.split("=", 1)[1]
+        for arg in database_args
+        if isinstance(arg, str) and arg.startswith("shared_preload_libraries=")
+    ]
+    require(
+        len(preload) == 1
+        and "pg_stat_statements" in [item.strip() for item in preload[0].split(",")],
+        "prod: PostgreSQL must preload pg_stat_statements exactly once in shared_preload_libraries",
+    )
+    require(
+        "CREATE EXTENSION IF NOT EXISTS pg_stat_statements;" in role_script,
+        "prod: exporter role Job must create the pg_stat_statements extension",
+    )
+    limits = [arg for arg in exporter_args if arg.startswith("--collector.stat_statements.limit=")]
+    require(
+        "--collector.stat_statements" in exporter_args
+        and len(limits) == 1
+        and 0 < int(limits[0].split("=", 1)[1]) <= 100,
+        "prod: exporter must enable stat_statements with an explicit limit of at most 100 statements",
+    )
 
 
 def sync_wave(item: dict) -> int:

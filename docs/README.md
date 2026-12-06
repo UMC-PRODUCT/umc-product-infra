@@ -36,6 +36,7 @@
 
 - [DB 자동 백업 활성화와 외부 복원 검증](runbooks/backup-activation.md)
 - [dev DB 다시 만들기와 QA 시딩](runbooks/dev-db-reset.md)
+- [운영 DB 쿼리별 통계(pg_stat_statements) 켜기와 DB 재시작](runbooks/postgres-query-stats.md)
 - [서버 이전·DB 복원·DNS 전환](runbooks/cafe24-migration.md)
 - [모니터링 수집 스택 교체](runbooks/monitoring-operator-migration.md)
 - [Preview 활성화 준비·배포 실패·DB 정리 실패 대응](runbooks/preview-operations.md)

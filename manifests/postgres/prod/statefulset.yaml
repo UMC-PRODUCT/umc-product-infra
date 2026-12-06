@@ -56,6 +56,17 @@ spec:
             - maintenance_work_mem=512MB
             - -c
             - max_connections=60 # §8-4 해결: 앱 Hikari 풀 10 (application.yml) — 60이면 충분한 여유
+            # 쿼리별 통계. preload 목록은 서버 시작 때만 읽으므로 이 값을 바꾸면 DB Pod가 재시작된다.
+            # 반영·확인·되돌리기는 docs/runbooks/postgres-query-stats.md를 따른다.
+            # postgis 이미지는 이 값을 정하지 않는다. -c는 postgresql.conf·ALTER SYSTEM 값을 덮어쓰므로
+            # 라이브러리를 더 넣을 때는 이 줄에 쉼표로 이어 붙인다.
+            - -c
+            - shared_preload_libraries=pg_stat_statements
+            # 아래 둘은 PostgreSQL 기본값이다. 추적 범위와 보관 개수를 manifest에서 보이게 고정한다.
+            - -c
+            - pg_stat_statements.max=5000
+            - -c
+            - pg_stat_statements.track=top
           ports:
             - name: postgres
               containerPort: 5432
