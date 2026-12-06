@@ -49,6 +49,221 @@ tests:
               summary: "TLS 인증서가 1시간 넘게 Ready가 아니에요"
               description: "Certificate preview/preview-wildcard 이 1시간 이상 Ready=False예요. cert-manager log와 CertificateRequest·Order 이벤트를 확인해주세요."
 
+  # sdb SMART 실패, sda 마모 80%, sdb 읽기 실패, dbus에 붙지 못한 systemd collector
+  - interval: 1m
+    input_series:
+      - series: 'smartmon_device_smart_passed{job="node-exporter", instance="node-1", device="sda", model="Samsung SSD 870 EVO 500GB", serial="S6PX"}'
+        values: '1x120'
+      - series: 'smartmon_device_smart_passed{job="node-exporter", instance="node-1", device="sdb", model="ST2000DM008-2FR102", serial="ZFL0"}'
+        values: '1x29 0x90'
+      - series: 'smartmon_wear_used_percent{job="node-exporter", instance="node-1", device="sda", model="Samsung SSD 870 EVO 500GB", serial="S6PX"}'
+        values: '79x30 80x90'
+      - series: 'smartmon_device_read_ok{job="node-exporter", instance="node-1", device="sda"}'
+        values: '1x120'
+      - series: 'smartmon_device_read_ok{job="node-exporter", instance="node-1", device="sdb"}'
+        values: '1x10 0x110'
+      - series: 'node_scrape_collector_success{job="node-exporter", instance="node-1", collector="systemd"}'
+        values: '1x10 0x110'
+      - series: 'node_scrape_collector_success{job="node-exporter", instance="node-1", collector="textfile"}'
+        values: '0x120'
+    alert_rule_test:
+      - eval_time: 29m
+        alertname: HostDiskSmartFailed
+        exp_alerts: []
+      - eval_time: 31m
+        alertname: HostDiskSmartFailed
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              job: node-exporter
+              instance: node-1
+              device: sdb
+              model: ST2000DM008-2FR102
+              serial: ZFL0
+            exp_annotations:
+              summary: "디스크 SMART 자가 진단이 실패했어요"
+              description: "instance=node-1 의 sdb (ST2000DM008-2FR102, serial ZFL0) 가 SMART 자가 진단에서 실패했어요. 곧 고장 날 수 있으니 백업을 확인하고 Cafe24에 디스크 교체를 요청해주세요."
+      - eval_time: 90m
+        alertname: HostSsdWearHigh
+        exp_alerts: []
+      - eval_time: 92m
+        alertname: HostSsdWearHigh
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              job: node-exporter
+              instance: node-1
+              device: sda
+              model: Samsung SSD 870 EVO 500GB
+              serial: S6PX
+            exp_annotations:
+              summary: "SSD 수명을 80% 넘게 썼어요"
+              description: "instance=node-1 의 sda (Samsung SSD 870 EVO 500GB) 가 쓰기 수명의 80%를 썼어요. 교체 일정을 잡아주세요."
+      - eval_time: 40m
+        alertname: HostDiskSmartUnreadable
+        exp_alerts: []
+      - eval_time: 42m
+        alertname: HostDiskSmartUnreadable
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              job: node-exporter
+              instance: node-1
+              device: sdb
+            exp_annotations:
+              summary: "디스크 SMART를 읽지 못해요"
+              description: "instance=node-1 의 sdb 를 smartctl이 30분 넘게 읽지 못했어요. 디스크가 응답하지 않을 수 있으니 서버에서 sudo smartctl -a /dev/sdb 와 커널 로그를 확인해주세요."
+      - eval_time: 40m
+        alertname: HostSystemdCollectorFailed
+        exp_alerts: []
+      - eval_time: 42m
+        alertname: HostSystemdCollectorFailed
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              job: node-exporter
+              instance: node-1
+              collector: systemd
+            exp_annotations:
+              summary: "서버 systemd 서비스 상태를 읽지 못해요"
+              description: "instance=node-1 의 node-exporter가 30분 넘게 systemd 상태를 읽지 못했어요. 그동안 실패한 서비스 알림(NodeSystemdServiceFailed)이 울리지 않아요. node-exporter 로그에서 dbus 연결 오류를 확인해주세요."
+
+  # 오래 0이 아닌 채 머문 섹터 수는 알리지 않고, 늘어난 재할당 섹터와 새 대기 섹터만 알린다.
+  - interval: 1m
+    input_series:
+      - series: 'smartmon_reallocated_sectors{job="node-exporter", instance="node-1", device="sdb", model="ST2000DM008-2FR102", serial="ZFL0"}'
+        values: '8x30 9x30'
+      - series: 'smartmon_offline_uncorrectable_sectors{job="node-exporter", instance="node-1", device="sdb", model="ST2000DM008-2FR102", serial="ZFL0"}'
+        values: '2x60'
+      - series: 'smartmon_pending_sectors{job="node-exporter", instance="node-1", device="sdb", model="ST2000DM008-2FR102", serial="ZFL0"}'
+        values: '0x45 1x15'
+      - series: 'smartmon_reallocated_sectors{job="node-exporter", instance="node-1", device="sda", model="Samsung SSD 870 EVO 500GB", serial="S6PX"}'
+        values: '3x60'
+    alert_rule_test:
+      - eval_time: 30m
+        alertname: HostDiskSectorsGrowing
+        exp_alerts: []
+      - eval_time: 32m
+        alertname: HostDiskSectorsGrowing
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              job: node-exporter
+              instance: node-1
+              device: sdb
+              model: ST2000DM008-2FR102
+              serial: ZFL0
+            exp_annotations:
+              summary: "디스크에 불량 섹터가 늘고 있어요"
+              description: "instance=node-1 의 sdb (ST2000DM008-2FR102, serial ZFL0) 에서 재할당·복구 불가 섹터가 24시간 안에 늘었거나 대기 섹터가 있어요. 호스트 상태·로그 대시보드의 디스크·서비스 행에서 값을 보고 백업과 교체 일정을 확인해주세요."
+      - eval_time: 50m
+        alertname: HostDiskSectorsGrowing
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              job: node-exporter
+              instance: node-1
+              device: sdb
+              model: ST2000DM008-2FR102
+              serial: ZFL0
+            exp_annotations:
+              summary: "디스크에 불량 섹터가 늘고 있어요"
+              description: "instance=node-1 의 sdb (ST2000DM008-2FR102, serial ZFL0) 에서 재할당·복구 불가 섹터가 24시간 안에 늘었거나 대기 섹터가 있어요. 호스트 상태·로그 대시보드의 디스크·서비스 행에서 값을 보고 백업과 교체 일정을 확인해주세요."
+
+  # smartmon 파일이 아직 없으면 알리고, 디스크 수가 지난 7일보다 줄면 알린다.
+  - interval: 1m
+    input_series:
+      - series: 'smartmon_scan_devices{job="node-exporter", instance="node-1"}'
+        values: '2x60 1x30'
+    alert_rule_test:
+      - eval_time: 9m
+        alertname: HostSmartMetricsMissing
+        exp_alerts: []
+      - eval_time: 11m
+        alertname: HostSmartMetricsMissing
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              job: node-exporter
+            exp_annotations:
+              summary: "디스크 SMART 지표가 1시간 넘게 갱신되지 않아요"
+              description: "smartmon textfile이 없거나 오래됐어요. 서버에서 systemctl status umc-smartmon.timer umc-smartmon.service 와 /var/lib/node-exporter/textfile/smartmon.prom 을 확인하고, 없으면 ansible/playbooks/smartmon.yml을 적용해주세요."
+      - eval_time: 75m
+        alertname: HostDiskMissing
+        exp_alerts: []
+      - eval_time: 77m
+        alertname: HostDiskMissing
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              job: node-exporter
+              instance: node-1
+            exp_annotations:
+              summary: "디스크가 서버에서 사라졌어요"
+              description: "instance=node-1 에서 smartctl이 찾은 디스크가 1개로 지난 7일보다 줄었어요. lsblk와 커널 로그로 어떤 디스크가 빠졌는지 확인하고 /backup 마운트 상태를 봐주세요."
+
+  # node-exporter Pod가 바뀌어 pod 라벨이 달라져도 재할당 섹터 기준값과 디스크 수 최대값을 이어 본다.
+  - interval: 1m
+    input_series:
+      - series: 'smartmon_reallocated_sectors{job="node-exporter", instance="node-1", pod="node-exporter-a", device="sdb", model="ST2000DM008-2UB102", serial="TEST-SDB-SERIAL"}'
+        values: '8x30'
+      - series: 'smartmon_reallocated_sectors{job="node-exporter", instance="node-1", pod="node-exporter-b", device="sdb", model="ST2000DM008-2UB102", serial="TEST-SDB-SERIAL"}'
+        values: '_x30 9x60'
+      - series: 'smartmon_scan_devices{job="node-exporter", instance="node-1", pod="node-exporter-a"}'
+        values: '2x30'
+      - series: 'smartmon_scan_devices{job="node-exporter", instance="node-1", pod="node-exporter-b"}'
+        values: '_x30 1x60'
+    alert_rule_test:
+      - eval_time: 29m
+        alertname: HostDiskSectorsGrowing
+        exp_alerts: []
+      - eval_time: 32m
+        alertname: HostDiskSectorsGrowing
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              job: node-exporter
+              instance: node-1
+              device: sdb
+              model: ST2000DM008-2UB102
+              serial: TEST-SDB-SERIAL
+            exp_annotations:
+              summary: "디스크에 불량 섹터가 늘고 있어요"
+              description: "instance=node-1 의 sdb (ST2000DM008-2UB102, serial TEST-SDB-SERIAL) 에서 재할당·복구 불가 섹터가 24시간 안에 늘었거나 대기 섹터가 있어요. 호스트 상태·로그 대시보드의 디스크·서비스 행에서 값을 보고 백업과 교체 일정을 확인해주세요."
+      - eval_time: 45m
+        alertname: HostDiskMissing
+        exp_alerts: []
+      - eval_time: 60m
+        alertname: HostDiskMissing
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              job: node-exporter
+              instance: node-1
+            exp_annotations:
+              summary: "디스크가 서버에서 사라졌어요"
+              description: "instance=node-1 에서 smartctl이 찾은 디스크가 1개로 지난 7일보다 줄었어요. lsblk와 커널 로그로 어떤 디스크가 빠졌는지 확인하고 /backup 마운트 상태를 봐주세요."
+
+  # 수집 시각이 30분에 멈추면 1시간 뒤부터 오래된 것으로 보고 10분 더 지나면 알린다.
+  - interval: 1m
+    input_series:
+      - series: 'smartmon_run_timestamp_seconds{job="node-exporter", instance="node-1"}'
+        values: '0+60x30 1800x90'
+    alert_rule_test:
+      - eval_time: 99m
+        alertname: HostSmartMetricsMissing
+        exp_alerts: []
+      - eval_time: 102m
+        alertname: HostSmartMetricsMissing
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              job: node-exporter
+              instance: node-1
+            exp_annotations:
+              summary: "디스크 SMART 지표가 1시간 넘게 갱신되지 않아요"
+              description: "smartmon textfile이 없거나 오래됐어요. 서버에서 systemctl status umc-smartmon.timer umc-smartmon.service 와 /var/lib/node-exporter/textfile/smartmon.prom 을 확인하고, 없으면 ansible/playbooks/smartmon.yml을 적용해주세요."
+
   - interval: 1m
     input_series:
       # prod는 20분에 끊기고 dev는 계속 들어온다. preview는 감시하지 않는다.

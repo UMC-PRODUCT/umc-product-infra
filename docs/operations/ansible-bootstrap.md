@@ -186,6 +186,11 @@ sudo -n k3s kubectl get certificates,clusterissuers -A
 - DB 배포 후 승인된 DB 터널 연결 성공과 shell·sudo·미승인 forwarding 거부
 
 core만 설치했거나 DB가 아직 없으면 앱·DB 검증까지 끝났다고 표시하지 않는다.
+
+디스크 SMART 수집은 bootstrap에 넣지 않았다. SMART를 읽지 못하는 디스크가 있어도 서버 구성은 끝나야 하기 때문이다.
+bootstrap을 마친 뒤 `ansible-playbook -i "${NEW_SERVER_INVENTORY:?}" playbooks/smartmon.yml`로 따로 적용한다.
+적용하지 않으면 `HostSmartMetricsMissing`이 울린다.
+
 일상 운영에서는 공인 IP·개인 관리자 inventory와 `ssh_access_finalize: true`를 유지한다.
 
 ## 개인 계정과 DB 터널

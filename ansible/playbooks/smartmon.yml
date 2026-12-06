@@ -1,0 +1,33 @@
+---
+# bootstrap을 마친 서버에 디스크 SMART 수집만 적용한다. SSH·UFW·K3s·Argo CD는 건드리지 않는다.
+# 결과 파일은 node-exporter DaemonSet의 textfile collector가 읽는다.
+- name: Collect SMART disk metrics for node-exporter
+  hosts: k3s_servers
+  become: true
+  gather_facts: false
+  any_errors_fatal: true
+  serial: 1
+  environment:
+    LC_ALL: C
+
+  pre_tasks:
+    # 관리자 PC에서 대상과 접속 계정을 검사한다. SSH 전환을 마친 운영 inventory만 받는다.
+    - name: Refuse an unreviewed or pre-finalize inventory
+      ansible.builtin.assert:
+        that:
+          - groups.get('k3s_servers', []) | length == 1
+          - ansible_host is defined
+          - "'CHANGE_ME' not in ansible_host"
+          - ansible_user is defined
+          - "'CHANGE_ME' not in ansible_user"
+          - ansible_user != 'root'
+          - ssh_access_finalize | default(false) | bool
+        fail_msg: >-
+          Use the production inventory of a server that already finished
+          playbooks/ssh-access.yml with ssh_access_finalize=true, and connect
+          as a personal administrator instead of root.
+      delegate_to: localhost
+      become: false
+
+  roles:
+    - role: smartmon
