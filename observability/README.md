@@ -53,7 +53,7 @@ Dashboard JSON은 주석을 지원하지 않으므로 `title`과 `description`�
 뜻이며 메일·Discord 도착 시간을 보장하지 않는다. `record`는 계산 결과를 새 메트릭으로 저장하는
 규칙이지 알림이 아니다. 특히 `umc_product_service_fallback_info`의 고정 선택지는 앱 생존 여부와 무관하다.
 
-Prometheus 규칙의 `api`는 요청·지연, `slo`·`slo-30d`는 운영 API SLO의 recording rule과 burn-rate 알림, `database-cache`는 HikariCP·캐시,
+Prometheus 규칙의 `api`는 요청·지연, `slo`·`slo-5m`·`slo-30d`는 운영 API SLO의 recording rule과 burn-rate 알림, `database-cache`는 HikariCP·캐시,
 `observability`는 수집·전달 실패를 다룬다. 원본에 있는 규칙이 모두 배포되는 것은 아니므로 아래
 변환 규칙을 함께 확인한다. Loki는 일반 문자열 로그와 JSON 구조화 로그를 구분해 조회한다.
 예외 이름이 잡혔다는 것만으로 원인을 단정하지 말고 해당 로그와 trace를 함께 본다.

@@ -35,7 +35,7 @@
         "spec": {
           "id": 1,
           "title": "가용성 · 30일 달성률",
-          "description": "최근 30일 운영 API 요청 중 5xx가 아닌 비율. 목표 99.9%. Prometheus 보관 기간을 14일에서 30일로 늘린 직후에는 남아 있던 약 13일치로 계산하고, 약 17일 뒤부터 30일 전체가 된다. websocket upgrade(101)와 actuator 경로는 뺀다.",
+          "description": "최근 30일 운영 API 요청 중 5xx가 아닌 비율. 목표 99.9%. 5분마다 남긴 요청·오류 건수를 합해 계산하므로 이 기록 규칙을 배포하고 30일이 차기 전에는 그때까지 쌓인 기간으로 계산한다. websocket upgrade(101)와 actuator 경로는 뺀다.",
           "links": [],
           "data": {
             "kind": "QueryGroup",
@@ -211,7 +211,7 @@
         "spec": {
           "id": 3,
           "title": "지연 · 30일 달성률",
-          "description": "최근 30일 운영 API 요청 중 1초(정확히 Micrometer 1.07초 bucket) 안에 끝난 비율. 목표 99%. Prometheus 보관 기간을 14일에서 30일로 늘린 직후에는 남아 있던 약 13일치로 계산하고, 약 17일 뒤부터 30일 전체가 된다. websocket upgrade(101)와 actuator 경로는 뺀다.",
+          "description": "최근 30일 운영 API 요청 중 1초(정확히 Micrometer 1.07초 bucket) 안에 끝난 비율. 목표 99%. 5분마다 남긴 요청·오류 건수를 합해 계산하므로 이 기록 규칙을 배포하고 30일이 차기 전에는 그때까지 쌓인 기간으로 계산한다. websocket upgrade(101)와 actuator 경로는 뺀다.",
           "links": [],
           "data": {
             "kind": "QueryGroup",
@@ -387,7 +387,7 @@
         "spec": {
           "id": 5,
           "title": "가용성 · burn rate",
-          "description": "5xx 비율을 budget(0.1%)로 나눈 값이다. 1이면 30일 동안 budget을 딱 다 쓰는 속도다. 점선은 알림 기준이다. 1시간 선이 14.4, 6시간 선이 6을 넘고 짧은 창도 넘으면 critical, 1일 선이 3을 넘으면 warning이다. 요청 수가 적은 시간은 알림에서 빠지므로 선이 넘어도 알림이 없을 수 있다. 요청이 없던 구간은 비어 있다.",
+          "description": "5xx 비율을 budget(0.1%)로 나눈 값이다. 1이면 30일 동안 budget을 딱 다 쓰는 속도다. 점선은 알림 기준이다. 1시간 선이 14.4, 6시간 선이 6을 넘고 짧은 창도 넘으면 critical, 1일 선이 3을 넘으면 warning이다. 요청 수가 적고 오류도 몇 건뿐인 시간은 알림에서 빠지므로 선이 넘어도 알림이 없을 수 있다. 요청이 없던 구간은 비어 있다.",
           "links": [],
           "data": {
             "kind": "QueryGroup",
@@ -538,7 +538,7 @@
         "spec": {
           "id": 6,
           "title": "지연 · burn rate",
-          "description": "1초 초과 비율을 budget(1.0%)로 나눈 값이다. 1이면 30일 동안 budget을 딱 다 쓰는 속도다. 점선은 알림 기준이다. 1시간 선이 14.4, 6시간 선이 6을 넘고 짧은 창도 넘으면 critical, 1일 선이 3을 넘으면 warning이다. 요청 수가 적은 시간은 알림에서 빠지므로 선이 넘어도 알림이 없을 수 있다. 요청이 없던 구간은 비어 있다.",
+          "description": "1초 초과 비율을 budget(1.0%)로 나눈 값이다. 1이면 30일 동안 budget을 딱 다 쓰는 속도다. 점선은 알림 기준이다. 1시간 선이 14.4, 6시간 선이 6을 넘고 짧은 창도 넘으면 critical, 1일 선이 3을 넘으면 warning이다. 요청 수가 적고 오류도 몇 건뿐인 시간은 알림에서 빠지므로 선이 넘어도 알림이 없을 수 있다. 요청이 없던 구간은 비어 있다.",
           "links": [],
           "data": {
             "kind": "QueryGroup",
@@ -688,8 +688,8 @@
         "kind": "Panel",
         "spec": {
           "id": 7,
-          "title": "5xx를 낸 API · 조회 구간",
-          "description": "조회 구간 동안 5xx를 낸 route 상위 10개와 건수. 가용성 budget을 쓴 곳이다. 원인은 서버팀 로그 탐색에서 같은 시간대 ERROR 로그로 본다.",
+          "title": "5xx를 낸 API · 최근 7일",
+          "description": "대시보드 시간 범위와 상관없이 최근 7일 동안 5xx를 낸 route 상위 10개와 건수. 가용성 budget을 쓴 곳이다. route별 원본을 읽어 무거우므로 30일이 아니라 7일만 본다. 원인은 서버팀 로그 탐색에서 같은 시간대 ERROR 로그로 본다.",
           "links": [],
           "data": {
             "kind": "QueryGroup",
@@ -718,7 +718,9 @@
                   }
                 }
               ],
-              "queryOptions": {},
+              "queryOptions": {
+                "timeFrom": "7d"
+              },
               "transformations": []
             }
           },
@@ -765,8 +767,8 @@
         "kind": "Panel",
         "spec": {
           "id": 8,
-          "title": "1초 넘게 걸린 API · 조회 구간",
-          "description": "조회 구간 동안 1.07초 bucket을 넘긴 요청이 많은 route 상위 10개와 건수. 지연 budget을 쓴 곳이다. 구간별 처리 시간은 API 처리 흐름(Tempo)에서 본다.",
+          "title": "1초 넘게 걸린 API · 최근 7일",
+          "description": "대시보드 시간 범위와 상관없이 최근 7일 동안 1.07초 bucket을 넘긴 요청이 많은 route 상위 10개와 건수. 지연 budget을 쓴 곳이다. route별 원본을 읽어 무거우므로 30일이 아니라 7일만 본다. 구간별 처리 시간은 API 처리 흐름(Tempo)에서 본다.",
           "links": [],
           "data": {
             "kind": "QueryGroup",
@@ -795,7 +797,9 @@
                   }
                 }
               ],
-              "queryOptions": {},
+              "queryOptions": {
+                "timeFrom": "7d"
+              },
               "transformations": []
             }
           },
@@ -1035,11 +1039,8 @@
       "api"
     ],
     "timeSettings": {
-      "autoRefresh": "5m",
+      "autoRefresh": "",
       "autoRefreshIntervals": [
-        "1m",
-        "5m",
-        "15m",
         "30m",
         "1h"
       ],

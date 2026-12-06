@@ -110,6 +110,20 @@ spec:
               tag: v3.11.3 # 기존 compose/runtime와 동일
               sha: c0b857aead0d5793aa566adb8f49a9983d6f6031652098759d521a330cfa050f
             enableOTLPReceiver: true
+            # Micrometer OTLP는 (uri, method, status, exception) 조합이 처음 생길 때 meter를 만들고 다음 push에서
+            # 그때까지의 건수를 보낸다. 0 없이 처음 나타난 값은 increase·rate가 보지 못해 그 조합의 첫 5xx가 SLO에서 빠진다.
+            # 이 기능은 OTLP data point의 StartTimeUnixNano(meter 생성 시각)에 0 sample을 넣는다(Prometheus 3.7.0 CHANGELOG #16951,
+            # v3.11.3 storage/remote/otlptranslator와 tsdb/head_append_v2.go). 시작 시각이 없거나 sample보다 늦으면 넣지 않고,
+            # 이미 있는 시계열의 0은 out-of-order로 조용히 버린다. 실험 기능이라 Prometheus를 올릴 때 이름이 바뀌지 않았는지 확인한다.
+            enableFeatures:
+              - created-timestamp-zero-ingestion
+            # 큰 조회가 메모리 한도(2Gi)로 OOM이 나기 전에 실패하게 한다. 기본값은 5천만 sample(float만 약 800MB)·2분이다.
+            # range 조회는 안쪽 시계열 수 × 점 수만큼 메모리에 올린다. 2026-12-06 운영에서 System Overview p95(bucket 시계열 약 1.3만 개)를
+            # 1일·1분 간격으로 조회하면 정점이 약 2천만 sample이었다. 이 패널이 계속 되도록 3천만(약 480MB)으로 둔다.
+            # 같은 날 Prometheus working set은 13일 최대 1.5GB였다.
+            query:
+              maxSamples: 30000000
+              timeout: 2m
             # 같은 namespace의 Grafana를 거친 요청이 HTTP 종료·reload 경로에 닿지 않게 한다.
             # config-reloader는 HTTP 대신 SIGHUP으로 설정과 rule을 다시 읽게 한다.
             reloadStrategy: ProcessSignal
@@ -118,7 +132,7 @@ spec:
             serviceDiscoveryRole: EndpointSlice
             scrapeInterval: 30s
             evaluationInterval: 30s
-            # API SLO 대시보드가 30일 달성률과 남은 error budget을 원본 지표로 계산한다.
+            # API SLO 대시보드의 30일 달성률·남은 error budget이 5분 건수 기록 30일치를 합해 계산하고, 상위 API 패널이 7일 원본을 읽는다.
             retention: 30d
             # 2026-12-06 운영 block이 13.1일에 10.6GiB(하루 약 0.81GiB), WAL이 0.23GiB였다. 단위 GB는 GiB다.
             # 시간 retention은 30일을 다 지난 block만 지우고 block 하나가 최대 3일(30일의 10%)이라 33일치,
