@@ -32,7 +32,8 @@
 - **DB CPU**는 ④ `DB 컨테이너 CPU (limit 대비)`로 본다.
 - ② 앱 컨테이너 패널은 `$service` 의 PR Pod 만 그린다. ④ 행은 namespace 전체라 다른 PR 앱이 떠 있으면 그 Pod 도 따로 그려진다.
 - ③ DB 내부 행은 preview 에서만 채워진다. dev 에는 postgres-exporter 가 없어 dev 에서는 ③ 을 보라는 줄(커넥션 상태별·락·캐시 적중률·임시파일)을 판정할 수 없다.
-- ③ 행은 `$service` 의 PR database(`umc_product_prN`)만 그린다. 공유 Preview PostgreSQL 의 `preview_bootstrap`·다른 PR database 는 섞지 않는다. PR DB 가 shared_buffers 보다 작으면 캐시 적중률은 100% 근처가 정상이므로 같은 패널의 디스크 읽기(blocks/s)를 함께 본다.
+- ③ 행은 `$service` 의 PR database(`umc_product_prN`)만 그린다. 공유 Preview PostgreSQL 의 `preview_bootstrap`·다른 PR database 는 섞지 않는다. PR 이 아닌 `$service` 를 고르면 비어 있다. 단 `커넥션 (상태별) vs max` 의 `max_connections` 는 서버 전체 한도이므로 같은 패널의 '서버 전체 사용 중' 선과 비교한다.
+- PR DB 가 shared_buffers 보다 작으면 캐시 적중률은 100% 근처가 정상이므로 같은 패널의 버퍼 미스 읽기(blocks/s)를 함께 본다. 버퍼 미스는 shared_buffers 에 없던 블록이고 OS 페이지 캐시에서 읽힌 것도 포함하므로, 실제 디스크 대기인지는 ④ `IO 대기 PSI (컨테이너별)` 의 postgres 와 대조한다.
 
 읽는 순서: 헤더 스탯으로 이상 감지 → ① 행에서 증상 확정 → 공유 크로스헤어로 같은 시각의 ②~④ 를 위에서 아래로.
 ④ 행은 **컨테이너 PSI 패널 세 개가 관문**이다 — memory/cpu/io 가 모두 0 이면 그 자원은 무죄다.

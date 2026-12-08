@@ -1762,7 +1762,7 @@ data:
                 "type": "prometheus",
                 "uid": "prometheus"
               },
-              "description": "active 급증 + ② pending 증가 = 커넥션 병목. idle in transaction 누적도 위험 신호. 이 환경에 postgres-exporter가 생기기 전까지 비어 있다. 선택한 service의 PR database(umc_product_prN)만 본다.",
+              "description": "active 급증 + ② pending 증가 = 커넥션 병목. idle in transaction 누적도 위험 신호. 상태별 선은 선택한 PR DB의 커넥션이고, max_connections와 비교할 값은 같은 서버의 다른 PR 앱·Job까지 합한 '서버 전체 사용 중' 선이다.",
               "fieldConfig": {
                 "defaults": {
                   "custom": {
@@ -1800,7 +1800,7 @@ data:
                     "type": "prometheus",
                     "uid": "prometheus"
                   },
-                  "expr": "sum by (state) (pg_stat_activity_count{namespace=~\"${env}(-db)?\", namespace=~\"dev-db|preview\"} and on (datname) label_replace(label_replace(vector(1), \"application\", \"$service\", \"\", \"\"), \"datname\", \"umc_product_pr$1\", \"application\", \".*-pr([0-9]+)\"))",
+                  "expr": "sum by (state) (pg_stat_activity_count{namespace=~\"${env}(-db)?\", namespace=~\"dev-db|preview\", datname=\"$pr_db\"})",
                   "legendFormat": "{{state}}",
                   "refId": "A"
                 },
@@ -1812,6 +1812,15 @@ data:
                   "expr": "pg_settings_max_connections{namespace=~\"${env}(-db)?\", namespace=~\"dev-db|preview\"}",
                   "legendFormat": "max_connections",
                   "refId": "B"
+                },
+                {
+                  "datasource": {
+                    "type": "prometheus",
+                    "uid": "prometheus"
+                  },
+                  "expr": "sum(pg_stat_activity_count{namespace=~\"${env}(-db)?\", namespace=~\"dev-db|preview\"})",
+                  "legendFormat": "서버 전체 사용 중 (max와 비교)",
+                  "refId": "C"
                 }
               ],
               "title": "커넥션 (상태별) vs max",
@@ -1822,7 +1831,7 @@ data:
                 "type": "prometheus",
                 "uid": "prometheus"
               },
-              "description": "초당 commit·rollback 수. 이 환경에 postgres-exporter가 생기기 전까지 비어 있다. 선택한 service의 PR database(umc_product_prN)만 본다.",
+              "description": "초당 commit·rollback 수.",
               "fieldConfig": {
                 "defaults": {
                   "custom": {
@@ -1876,7 +1885,7 @@ data:
                     "type": "prometheus",
                     "uid": "prometheus"
                   },
-                  "expr": "sum(rate(pg_stat_database_xact_commit{namespace=~\"${env}(-db)?\", namespace=~\"dev-db|preview\"}[$__rate_interval]) and on (datname) label_replace(label_replace(vector(1), \"application\", \"$service\", \"\", \"\"), \"datname\", \"umc_product_pr$1\", \"application\", \".*-pr([0-9]+)\"))",
+                  "expr": "sum(rate(pg_stat_database_xact_commit{namespace=~\"${env}(-db)?\", namespace=~\"dev-db|preview\", datname=\"$pr_db\"}[$__rate_interval]))",
                   "legendFormat": "commit/s",
                   "refId": "A"
                 },
@@ -1885,7 +1894,7 @@ data:
                     "type": "prometheus",
                     "uid": "prometheus"
                   },
-                  "expr": "sum(rate(pg_stat_database_xact_rollback{namespace=~\"${env}(-db)?\", namespace=~\"dev-db|preview\"}[$__rate_interval]) and on (datname) label_replace(label_replace(vector(1), \"application\", \"$service\", \"\", \"\"), \"datname\", \"umc_product_pr$1\", \"application\", \".*-pr([0-9]+)\"))",
+                  "expr": "sum(rate(pg_stat_database_xact_rollback{namespace=~\"${env}(-db)?\", namespace=~\"dev-db|preview\", datname=\"$pr_db\"}[$__rate_interval]))",
                   "legendFormat": "rollback/s",
                   "refId": "B"
                 }
@@ -1898,7 +1907,7 @@ data:
                 "type": "prometheus",
                 "uid": "prometheus"
               },
-              "description": "선택한 service의 PR database(umc_product_prN)만 본다. 0.99 아래로 지속 하락 = 워킹셋이 shared_buffers 초과. PR DB가 shared_buffers보다 작으면 데이터가 한 번 올라온 뒤 100% 근처가 정상이므로, 오른쪽 축의 디스크 읽기(blocks/s)가 테스트 중 계속 0보다 큰지 함께 본다. preview에서만 채워진다.",
+              "description": "0.99 아래로 지속 하락 = 워킹셋이 shared_buffers 초과. PR DB가 shared_buffers보다 작으면 데이터가 한 번 올라온 뒤 100% 근처가 정상이므로 오른쪽 축의 버퍼 미스 읽기(blocks/s)를 함께 본다. 버퍼 미스는 shared_buffers에 없던 블록이며 OS 페이지 캐시에서 읽힌 것도 포함한다. 실제 디스크 대기인지는 ④ IO 대기 PSI의 postgres와 대조한다.",
               "fieldConfig": {
                 "defaults": {
                   "custom": {
@@ -1975,7 +1984,7 @@ data:
                     "type": "prometheus",
                     "uid": "prometheus"
                   },
-                  "expr": "sum(rate(pg_stat_database_blks_hit{namespace=~\"${env}(-db)?\", namespace=~\"dev-db|preview\"}[$__rate_interval]) and on (datname) label_replace(label_replace(vector(1), \"application\", \"$service\", \"\", \"\"), \"datname\", \"umc_product_pr$1\", \"application\", \".*-pr([0-9]+)\")) / (sum(rate(pg_stat_database_blks_hit{namespace=~\"${env}(-db)?\", namespace=~\"dev-db|preview\"}[$__rate_interval]) and on (datname) label_replace(label_replace(vector(1), \"application\", \"$service\", \"\", \"\"), \"datname\", \"umc_product_pr$1\", \"application\", \".*-pr([0-9]+)\")) + sum(rate(pg_stat_database_blks_read{namespace=~\"${env}(-db)?\", namespace=~\"dev-db|preview\"}[$__rate_interval]) and on (datname) label_replace(label_replace(vector(1), \"application\", \"$service\", \"\", \"\"), \"datname\", \"umc_product_pr$1\", \"application\", \".*-pr([0-9]+)\")))",
+                  "expr": "sum(rate(pg_stat_database_blks_hit{namespace=~\"${env}(-db)?\", namespace=~\"dev-db|preview\", datname=\"$pr_db\"}[$__rate_interval])) / (sum(rate(pg_stat_database_blks_hit{namespace=~\"${env}(-db)?\", namespace=~\"dev-db|preview\", datname=\"$pr_db\"}[$__rate_interval])) + sum(rate(pg_stat_database_blks_read{namespace=~\"${env}(-db)?\", namespace=~\"dev-db|preview\", datname=\"$pr_db\"}[$__rate_interval])))",
                   "legendFormat": "buffer cache hit",
                   "refId": "A"
                 },
@@ -1984,8 +1993,8 @@ data:
                     "type": "prometheus",
                     "uid": "prometheus"
                   },
-                  "expr": "sum(rate(pg_stat_database_blks_read{namespace=~\"${env}(-db)?\", namespace=~\"dev-db|preview\"}[$__rate_interval]) and on (datname) label_replace(label_replace(vector(1), \"application\", \"$service\", \"\", \"\"), \"datname\", \"umc_product_pr$1\", \"application\", \".*-pr([0-9]+)\"))",
-                  "legendFormat": "디스크 읽기 (blocks/s)",
+                  "expr": "sum(rate(pg_stat_database_blks_read{namespace=~\"${env}(-db)?\", namespace=~\"dev-db|preview\", datname=\"$pr_db\"}[$__rate_interval]))",
+                  "legendFormat": "버퍼 미스 읽기 (blocks/s, OS 캐시 포함)",
                   "refId": "B"
                 }
               ],
@@ -1997,7 +2006,7 @@ data:
                 "type": "prometheus",
                 "uid": "prometheus"
               },
-              "description": "Exclusive 계열 급증 = 경합. ① p95 급등과 같은 시각이면 유력 원인. 이 환경에 postgres-exporter가 생기기 전까지 비어 있다. 선택한 service의 PR database(umc_product_prN)만 본다.",
+              "description": "Exclusive 계열 급증 = 경합. ① p95 급등과 같은 시각이면 유력 원인.",
               "fieldConfig": {
                 "defaults": {
                   "custom": {
@@ -2035,7 +2044,7 @@ data:
                     "type": "prometheus",
                     "uid": "prometheus"
                   },
-                  "expr": "sum by (mode) (pg_locks_count{namespace=~\"${env}(-db)?\", namespace=~\"dev-db|preview\"} and on (datname) label_replace(label_replace(vector(1), \"application\", \"$service\", \"\", \"\"), \"datname\", \"umc_product_pr$1\", \"application\", \".*-pr([0-9]+)\"))",
+                  "expr": "sum by (mode) (pg_locks_count{namespace=~\"${env}(-db)?\", namespace=~\"dev-db|preview\", datname=\"$pr_db\"})",
                   "legendFormat": "{{mode}}",
                   "refId": "A"
                 }
@@ -2048,7 +2057,7 @@ data:
                 "type": "prometheus",
                 "uid": "prometheus"
               },
-              "description": "정렬/해시가 work_mem 초과로 디스크행 — 쿼리 튜닝 신호. 이 환경에 postgres-exporter가 생기기 전까지 비어 있다. 선택한 service의 PR database(umc_product_prN)만 본다.",
+              "description": "정렬/해시가 work_mem 초과로 디스크행 — 쿼리 튜닝 신호.",
               "fieldConfig": {
                 "defaults": {
                   "custom": {
@@ -2086,7 +2095,7 @@ data:
                     "type": "prometheus",
                     "uid": "prometheus"
                   },
-                  "expr": "sum(rate(pg_stat_database_temp_bytes{namespace=~\"${env}(-db)?\", namespace=~\"dev-db|preview\"}[$__rate_interval]) and on (datname) label_replace(label_replace(vector(1), \"application\", \"$service\", \"\", \"\"), \"datname\", \"umc_product_pr$1\", \"application\", \".*-pr([0-9]+)\"))",
+                  "expr": "sum(rate(pg_stat_database_temp_bytes{namespace=~\"${env}(-db)?\", namespace=~\"dev-db|preview\", datname=\"$pr_db\"}[$__rate_interval]))",
                   "legendFormat": "temp bytes/s",
                   "refId": "A"
                 }
@@ -2099,7 +2108,7 @@ data:
                 "type": "prometheus",
                 "uid": "prometheus"
               },
-              "description": "초당 데드락·복제 충돌 수. 이 환경에 postgres-exporter가 생기기 전까지 비어 있다. 선택한 service의 PR database(umc_product_prN)만 본다.",
+              "description": "초당 데드락·복제 충돌 수.",
               "fieldConfig": {
                 "defaults": {
                   "custom": {
@@ -2153,7 +2162,7 @@ data:
                     "type": "prometheus",
                     "uid": "prometheus"
                   },
-                  "expr": "sum(rate(pg_stat_database_deadlocks{namespace=~\"${env}(-db)?\", namespace=~\"dev-db|preview\"}[$__rate_interval]) and on (datname) label_replace(label_replace(vector(1), \"application\", \"$service\", \"\", \"\"), \"datname\", \"umc_product_pr$1\", \"application\", \".*-pr([0-9]+)\"))",
+                  "expr": "sum(rate(pg_stat_database_deadlocks{namespace=~\"${env}(-db)?\", namespace=~\"dev-db|preview\", datname=\"$pr_db\"}[$__rate_interval]))",
                   "legendFormat": "deadlocks/s",
                   "refId": "A"
                 },
@@ -2162,7 +2171,7 @@ data:
                     "type": "prometheus",
                     "uid": "prometheus"
                   },
-                  "expr": "sum(rate(pg_stat_database_conflicts{namespace=~\"${env}(-db)?\", namespace=~\"dev-db|preview\"}[$__rate_interval]) and on (datname) label_replace(label_replace(vector(1), \"application\", \"$service\", \"\", \"\"), \"datname\", \"umc_product_pr$1\", \"application\", \".*-pr([0-9]+)\"))",
+                  "expr": "sum(rate(pg_stat_database_conflicts{namespace=~\"${env}(-db)?\", namespace=~\"dev-db|preview\", datname=\"$pr_db\"}[$__rate_interval]))",
                   "legendFormat": "conflicts/s",
                   "refId": "B"
                 }
@@ -2171,7 +2180,7 @@ data:
               "type": "timeseries"
             }
           ],
-          "title": "③ DB 내부 (postgres-exporter) — preview만 채워진다. dev는 exporter가 없다",
+          "title": "③ DB 내부 (postgres-exporter) — preview에서 PR service를 골랐을 때 그 PR DB만 채워진다",
           "type": "row"
         },
         {
@@ -3314,6 +3323,29 @@ data:
             "refresh": 2,
             "regex": "/^(dev-umc-product|preview-umc-product-pr[0-9]+)$/",
             "sort": 1,
+            "type": "query"
+          },
+          {
+            "datasource": {
+              "type": "prometheus",
+              "uid": "prometheus"
+            },
+            "definition": "query_result(label_replace(label_replace(vector(1), \"application\", \"$service\", \"\", \"\"), \"datname\", \"umc_product_pr$1\", \"application\", \".*-pr([0-9]+)\"))",
+            "description": "$service의 PR 번호로 만든 Preview PR database 이름(umc_product_prN). dev면 비어 ③ 행이 비어 있다.",
+            "hide": 2,
+            "includeAll": false,
+            "label": "pr_db",
+            "multi": false,
+            "name": "pr_db",
+            "query": {
+              "qryType": 3,
+              "query": "query_result(label_replace(label_replace(vector(1), \"application\", \"$service\", \"\", \"\"), \"datname\", \"umc_product_pr$1\", \"application\", \".*-pr([0-9]+)\"))",
+              "refId": "PrometheusVariableQueryEditor-VariableQuery",
+              "varQuery": "label_replace(label_replace(vector(1), \"application\", \"$service\", \"\", \"\"), \"datname\", \"umc_product_pr$1\", \"application\", \".*-pr([0-9]+)\")"
+            },
+            "refresh": 2,
+            "regex": "/datname=\"([^\"]+)\"/",
+            "sort": 0,
             "type": "query"
           },
           {
