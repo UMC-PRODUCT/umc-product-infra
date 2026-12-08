@@ -63,6 +63,11 @@ spec:
               GRANT CONNECT ON DATABASE umc_product TO umc_product_exporter;
               GRANT pg_monitor TO umc_product_exporter;
 
+              -- exporter의 stat_statements collector가 umc_product에서 읽는 view·함수다.
+              -- 관리자 계정으로 만든다. pg_monitor에 든 pg_read_all_stats가 다른 role의 통계를 읽게 한다.
+              -- DB가 preload 없이 떠 있어도 생성은 되고, 조회만 재시작 전까지 실패한다.
+              CREATE EXTENSION IF NOT EXISTS pg_stat_statements;
+
               DO $role_check$
               BEGIN
                 IF EXISTS (

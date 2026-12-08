@@ -117,6 +117,7 @@ namespace의 컨테이너 메모리·PSI·재시작이다. 기본으로 접혀 �
 따로 확인한다. 이 dashboard와 Linux host exporter는 production 전용이다. 공유 Preview DB에도
 `postgres-preview-exporter`가 있지만 job 이름이 달라 이 dashboard와 prod DB 알림에는 들어오지 않고,
 부하 테스트 dashboard의 ③ DB 내부 행에만 쓰인다. dev DB에는 exporter가 없다.
+Query Statistics 행은 prod exporter의 `stat_statements` collector가 내는 queryid별 지표만 쓴다. 누적 실행 시간 상위 50개만 수집하고 SQL 원문은 라벨로 내보내지 않는다. 켜는 절차와 DB 재시작은 [runbook](../docs/runbooks/postgres-query-stats.md)을 따른다.
 
 ## Alert rule 변환
 
