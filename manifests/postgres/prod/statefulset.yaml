@@ -45,17 +45,28 @@ spec:
           image: postgis/postgis:18-3.6@sha256:60f6ad1d21ea86a67d47780b9a0d1e1d200500f62b19293fa834d0dea80b8677
           args:
             # 튜닝은 ConfigMap 대신 args로 — 파일 하나 덜 만들고 값이 여기 다 보임 (계획 Phase 3의 "튜닝 ConfigMap"을 단순화)
-            # 아래 값은 limits.memory 8Gi 기준 (계획 §4-2). 메모리를 바꾸면 같이 조정
+            # 아래 메모리 값은 limits.memory 2Gi 기준이다. 메모리를 바꾸면 같이 조정
             - -c
-            - shared_buffers=2GB # 컨테이너 메모리의 25%
+            - shared_buffers=512MB # 2Gi의 25%
             - -c
-            - effective_cache_size=6GB
+            - effective_cache_size=1536MB
             - -c
             - work_mem=16MB
             - -c
-            - maintenance_work_mem=512MB
+            - maintenance_work_mem=128MB
             - -c
             - max_connections=60 # §8-4 해결: 앱 Hikari 풀 10 (application.yml) — 60이면 충분한 여유
+            # 쿼리별 통계. preload 목록은 서버 시작 때만 읽으므로 이 값을 바꾸면 DB Pod가 재시작된다.
+            # 반영·확인·되돌리기는 docs/runbooks/postgres-query-stats.md를 따른다.
+            # postgis 이미지는 이 값을 정하지 않는다. -c는 postgresql.conf·ALTER SYSTEM 값을 덮어쓰므로
+            # 라이브러리를 더 넣을 때는 이 줄에 쉼표로 이어 붙인다.
+            - -c
+            - shared_preload_libraries=pg_stat_statements
+            # 아래 둘은 PostgreSQL 기본값이다. 추적 범위와 보관 개수를 manifest에서 보이게 고정한다.
+            - -c
+            - pg_stat_statements.max=5000
+            - -c
+            - pg_stat_statements.track=top
           ports:
             - name: postgres
               containerPort: 5432
@@ -76,15 +87,15 @@ spec:
             # image LANG(en_US.utf8)에 기대지 않고 C.UTF-8로 고정한다.
             - name: POSTGRES_INITDB_ARGS
               value: "--encoding=UTF8 --locale=C.UTF-8 --locale-provider=icu --icu-locale=ko-KR"
-          # 임시 Azure 4 vCPU 테스트 노드 예산. 최종 IDC 전환 시 CPU를 다시 산정한다.
-          # CPU request는 예약량만 정하고 limit은 두지 않아 checkpoint·vacuum이 남는 CPU를 쓰며 throttle되지 않게 한다.
-          # 그래서 QoS는 Burstable이다. 축출 보호는 db-critical PriorityClass와 memory requests == limits가 맡는다.
+          # CPU limit은 preview 부하 테스트가 맞출 고정 상한이다. 30일 최고 사용량은 CPU 0.04코어, 메모리 237Mi였다.
+          # 축출 보호는 db-critical PriorityClass와 memory requests == limits가 맡는다.
           resources:
             requests:
-              cpu: 500m
-              memory: 8Gi
+              cpu: 1000m
+              memory: 2Gi
             limits:
-              memory: 8Gi
+              cpu: 2000m
+              memory: 2Gi
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true

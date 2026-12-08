@@ -100,7 +100,8 @@ dev·preview namespace와 앱 이름을 고정 조건으로 함께 걸어, 주�
 `$service`의 PR 번호와 Pod 이름의 PR 번호를 맞춰, 다른 PR 앱이 같은 preview namespace에 떠 있어도 섞지 않는다. ④ 행은 `$env`
 namespace의 컨테이너 메모리·PSI·재시작이다. 기본으로 접혀 있는 ⑤ 운영 영향 행만 같은 서버 전체 값과 운영 앱(`prod-umc-product`)
 값을 일부러 그린다. ① k6 행은 k6 Prometheus remote-write로 보낸 실행 중에만 채워지고, k6가 붙인
-`env`·`testid` label로 환경과 실행을 거른다. ③ DB 내부 행은 preview에서만 채워지고, dev는 postgres-exporter가 없어 비어 있다. 패널 읽는 법은 [부하 테스트 진단 가이드](load-test-diagnosis.md)에 있다. 패널 제목이나 행 번호를 바꾸면 이 가이드도 같은 PR에서 고친다.
+`env`·`testid` label로 환경과 실행을 거른다. ③ DB 내부 행은 preview에서만 채워지고, dev는 postgres-exporter가 없어 비어 있다.
+③ 행은 숨긴 변수 `pr_db`로 PR database를 고른다. 패널 읽는 법은 [부하 테스트 진단 가이드](load-test-diagnosis.md)에 있다. 패널 제목이나 행 번호를 바꾸면 이 가이드도 같은 PR에서 고친다.
 
 다음 원본은 저장소에 보관하지만 초기 배포에서는 제외한다.
 
@@ -117,6 +118,7 @@ namespace의 컨테이너 메모리·PSI·재시작이다. 기본으로 접혀 �
 따로 확인한다. 이 dashboard와 Linux host exporter는 production 전용이다. 공유 Preview DB에도
 `postgres-preview-exporter`가 있지만 job 이름이 달라 이 dashboard와 prod DB 알림에는 들어오지 않고,
 부하 테스트 dashboard의 ③ DB 내부 행에만 쓰인다. dev DB에는 exporter가 없다.
+Query Statistics 행은 prod exporter의 `stat_statements` collector가 내는 queryid별 지표만 쓴다. 누적 실행 시간 상위 50개만 수집하고 SQL 원문은 라벨로 내보내지 않는다. 켜는 절차와 DB 재시작은 [runbook](../docs/runbooks/postgres-query-stats.md)을 따른다.
 
 ## Alert rule 변환
 

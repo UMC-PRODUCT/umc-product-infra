@@ -25,14 +25,13 @@ edgeProtection:
   inFlight:
     amount: 2000
 
-# dev와 같은 자원이다. 같은 JVM 옵션(MaxRAMPercentage=75)에서 힙 상한도 dev와 같아진다.
 resources:
   requests:
     cpu: 250m
     memory: 2Gi
   limits:
-    cpu: 1500m
-    memory: 3Gi
+    cpu: 3000m
+    memory: 6Gi
 
 # PR 번호별 DB를 분리하되 app role은 모든 Preview가 공유하므로 외부·fork 코드를 실행하지 않는다.
 createDatabase:
