@@ -959,7 +959,7 @@
     {
       "id": 15,
       "type": "row",
-      "title": "② 앱 내부 ($service · Hikari · Tomcat · JVM · 컨테이너 CPU · 메모리 · 채팅 스레드풀)",
+      "title": "② 앱 내부 ($service)",
       "collapsed": false,
       "gridPos": {
         "x": 0,
@@ -1739,7 +1739,7 @@
       "id": 67,
       "type": "timeseries",
       "title": "채팅 스레드풀 — 활성 스레드",
-      "description": "WebSocket inbound(clientInboundChannelExecutor), outbound(webSocketOutboundExecutor), 채팅 realtime(communityChatRealtimeExecutor·realtimeOutboxExecutor) 풀에서 일하는 스레드 수. 점선은 풀별 최대 스레드다. 실선이 점선에 붙으면 그 풀은 더 받을 스레드가 없다 — 옆 '큐 남은 자리'와 Hikari 패널을 같이 본다. 대상 풀은 지금 core와 max가 같아 이 판정이 맞고, core < max로 바꾸면 큐가 먼저 찬 뒤 스레드가 늘어난다. 스레드·큐 값은 앱이 30초마다 보내는 순간값이라 그 사이의 짧은 포화는 놓칠 수 있다. communityChatRealtimeExecutor는 오른쪽 '채팅 realtime 지연 p95'의 큐 대기가 포화 판정의 주 근거다. 나머지 세 풀은 큐 대기 지표가 없어 이 표본으로만 본다.",
+      "description": "풀별로 일하는 스레드 수(실선)와 최대 스레드 수(점선). 순간값 표본이라 표본 간격 사이의 짧은 포화는 놓칠 수 있다.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -1813,7 +1813,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "max by (name) (executor_active_threads{application=\"$service\", application=~\"dev-umc-product|preview-umc-product-pr[0-9]+\", name=~\"clientInboundChannelExecutor|webSocketOutboundExecutor|communityChatRealtimeExecutor|realtimeOutboxExecutor\"})",
+          "expr": "max by (name) (executor_active_threads{application=\"$service\", application=~\"dev-umc-product|preview-umc-product-pr[0-9]+\", name=~\"$chat_executor\"})",
           "legendFormat": "{{name}} active"
         },
         {
@@ -1822,7 +1822,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "max by (name) (executor_pool_max_threads{application=\"$service\", application=~\"dev-umc-product|preview-umc-product-pr[0-9]+\", name=~\"clientInboundChannelExecutor|webSocketOutboundExecutor|communityChatRealtimeExecutor|realtimeOutboxExecutor\"})",
+          "expr": "max by (name) (executor_pool_max_threads{application=\"$service\", application=~\"dev-umc-product|preview-umc-product-pr[0-9]+\", name=~\"$chat_executor\"})",
           "legendFormat": "{{name}} max"
         }
       ]
@@ -1831,7 +1831,7 @@
       "id": 68,
       "type": "timeseries",
       "title": "채팅 스레드풀 — 큐 남은 자리",
-      "description": "풀별 대기열에 더 들어갈 수 있는 남은 자리 수(executor_queue_remaining_tasks). 0이면 큐가 꽉 차 새 작업이 거부되거나 호출한 스레드에서 실행된다(풀의 거부 정책에 따름). 아래 표의 Min이 0이면 그 구간에 큐가 꽉 찬 표본이 있었다. Min이 0이 아니어도 꽉 차지 않았다는 뜻은 아니다. 풀마다 큐 크기가 3~4096으로 달라 세로축은 symlog(2배 간격)다. 스레드·큐 값은 앱이 30초마다 보내는 순간값이라 그 사이의 짧은 포화는 놓칠 수 있다. communityChatRealtimeExecutor는 오른쪽 '채팅 realtime 지연 p95'의 큐 대기가 포화 판정의 주 근거다. 나머지 세 풀은 큐 대기 지표가 없어 이 표본으로만 본다.",
+      "description": "풀별 대기열에 더 들어갈 수 있는 남은 자리 수와 구간 최솟값(표의 Min). 풀마다 큐 크기가 달라 symlog 축이고, 순간값 표본이라 표본 간격 사이의 짧은 포화는 놓칠 수 있다.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -1883,7 +1883,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "min by (name) (executor_queue_remaining_tasks{application=\"$service\", application=~\"dev-umc-product|preview-umc-product-pr[0-9]+\", name=~\"clientInboundChannelExecutor|webSocketOutboundExecutor|communityChatRealtimeExecutor|realtimeOutboxExecutor\"})",
+          "expr": "min by (name) (executor_queue_remaining_tasks{application=\"$service\", application=~\"dev-umc-product|preview-umc-product-pr[0-9]+\", name=~\"$chat_executor\"})",
           "legendFormat": "{{name}}"
         }
       ]
@@ -1892,7 +1892,7 @@
       "id": 69,
       "type": "timeseries",
       "title": "채팅 realtime 지연 p95",
-      "description": "communityChatRealtimeExecutor 작업이 큐에서 기다린 시간과 JDBC 커넥션을 얻기까지 기다린 시간의 p95. 구간 안의 모든 작업을 세는 histogram이라 이 풀의 포화 판정 주 근거다. 다른 세 풀(WebSocket inbound·outbound, realtimeOutbox)은 이 지표에 들어가지 않는다. 큐 대기만 오르면 이 풀의 스레드 부족, JDBC 획득도 같이 오르면 커넥션 풀(Hikari)·DB 쪽 병목이다. histogram 버킷이 1ms부터라 1ms 미만 대기도 약 1ms로 보인다.",
+      "description": "communityChatRealtimeExecutor 작업의 큐 대기 시간과 JDBC 커넥션 획득 시간 p95(histogram). 버킷이 1ms부터라 1ms 미만 대기도 약 1ms로 보인다.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -1948,7 +1948,7 @@
             "uid": "prometheus"
           },
           "expr": "histogram_quantile(0.95, sum by (le) (rate(community_chat_realtime_jdbc_acquire_milliseconds_bucket{application=\"$service\", application=~\"dev-umc-product|preview-umc-product-pr[0-9]+\"}[$__rate_interval])))",
-          "legendFormat": "JDBC 커넥션 획득 p95"
+          "legendFormat": "JDBC 획득 p95 (realtime executor)"
         }
       ]
     },
@@ -3492,6 +3492,26 @@
         "multi": false,
         "refresh": 2,
         "sort": 2
+      },
+      {
+        "name": "chat_executor",
+        "type": "custom",
+        "hide": 2,
+        "query": "clientInboundChannelExecutor|webSocketOutboundExecutor|communityChatRealtimeExecutor|realtimeOutboxExecutor",
+        "options": [
+          {
+            "selected": true,
+            "text": "clientInboundChannelExecutor|webSocketOutboundExecutor|communityChatRealtimeExecutor|realtimeOutboxExecutor",
+            "value": "clientInboundChannelExecutor|webSocketOutboundExecutor|communityChatRealtimeExecutor|realtimeOutboxExecutor"
+          }
+        ],
+        "current": {
+          "selected": true,
+          "text": "clientInboundChannelExecutor|webSocketOutboundExecutor|communityChatRealtimeExecutor|realtimeOutboxExecutor",
+          "value": "clientInboundChannelExecutor|webSocketOutboundExecutor|communityChatRealtimeExecutor|realtimeOutboxExecutor"
+        },
+        "includeAll": false,
+        "multi": false
       }
     ]
   },
