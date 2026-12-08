@@ -57,13 +57,13 @@ def validate_postgres() -> None:
             f"{environment}: StatefulSet must retain data PVCs and roll Pods one at a time",
         )
         if environment == "prod":
-            # CPU limit은 checkpoint·vacuum을 throttle한다. memory는 request와 limit을 같게 둔다.
+            # memory는 축출 보호를 위해 request와 limit을 같게 둔다.
             resources = container["resources"]
             require(
-                "cpu" not in resources.get("limits", {})
-                and resources["requests"].get("cpu")
+                resources["requests"].get("cpu")
+                and resources["limits"].get("cpu")
                 and resources["requests"]["memory"] == resources["limits"]["memory"],
-                "prod: PostgreSQL keeps a CPU request without a CPU limit and fixed memory",
+                "prod: PostgreSQL needs a CPU request, a CPU limit, and memory request == limit",
             )
         if environment == "preview":
             require(

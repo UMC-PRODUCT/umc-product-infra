@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Tests for PostgreSQL backup role and exporter contracts."""
+"""Tests for PostgreSQL resource, backup role, and exporter contracts."""
 
 from __future__ import annotations
 
@@ -13,7 +13,7 @@ from unittest.mock import patch
 SCRIPTS_DIR = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(SCRIPTS_DIR))
 
-from contracts.postgres import EXPORTERS, validate_backup_role, validate_exporter
+from contracts.postgres import EXPORTERS, validate_backup_role, validate_exporter, validate_postgres
 
 REPO_ROOT = SCRIPTS_DIR.parent
 
@@ -243,6 +243,38 @@ class PreviewExporterContractTest(unittest.TestCase):
     def test_rejects_exporter_starting_before_role_job(self) -> None:
         self.replace("postgres-exporter.yaml", 'sync-wave: "3"', 'sync-wave: "2"')
         with self.assertRaisesRegex(SystemExit, "exporter must start after its role Job"):
+            self.validate()
+
+
+# prod DB에 CPU 상한이 없거나 memory request와 limit이 다르면 실패해야 한다.
+class ProdDatabaseResourcesContractTest(unittest.TestCase):
+    def setUp(self) -> None:
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.root = Path(directory.name)
+        shutil.copytree(REPO_ROOT / "manifests/postgres", self.root / "manifests/postgres")
+        self.statefulset = self.root / "manifests/postgres/prod/statefulset.yaml"
+
+    def replace(self, old: str, new: str) -> None:
+        text = self.statefulset.read_text(encoding="utf-8")
+        self.assertEqual(text.count(old), 1, old)
+        self.statefulset.write_text(text.replace(old, new), encoding="utf-8")
+
+    def validate(self) -> None:
+        with patch("contracts.common.ROOT", self.root):
+            validate_postgres()
+
+    def test_accepts_repository_manifests(self) -> None:
+        self.validate()
+
+    def test_rejects_missing_cpu_limit(self) -> None:
+        self.replace("            limits:\n              cpu: 2000m\n", "            limits:\n")
+        with self.assertRaisesRegex(SystemExit, "prod: PostgreSQL needs a CPU request, a CPU limit"):
+            self.validate()
+
+    def test_rejects_memory_request_below_limit(self) -> None:
+        self.replace("memory: 2Gi\n            limits:", "memory: 1Gi\n            limits:")
+        with self.assertRaisesRegex(SystemExit, "memory request == limit"):
             self.validate()
 
 
