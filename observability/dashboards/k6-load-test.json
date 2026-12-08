@@ -1943,10 +1943,6 @@
                     "value": "short"
                   },
                   {
-                    "id": "decimals",
-                    "value": 0
-                  },
-                  {
                     "id": "custom.axisPlacement",
                     "value": "right"
                   },
