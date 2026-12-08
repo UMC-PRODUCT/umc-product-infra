@@ -44,23 +44,23 @@ class PodResourceTotalsTest(unittest.TestCase):
     def test_small_init_container_does_not_add_to_running_containers(self) -> None:
         deployment = pod(
             "Deployment",
-            ("250m", "2Gi", "3Gi"),
+            ("250m", "2Gi", "6Gi"),
             ("20m", "64Mi", "128Mi"),
             init=[("20m", "64Mi", "128Mi")],
         )
-        self.assertEqual(self.totals(deployment), (270, 2112, 3200))
+        self.assertEqual(self.totals(deployment), (270, 2112, 6272))
 
     def test_each_resource_takes_the_larger_of_init_and_running_sum(self) -> None:
         deployment = pod(
             "Deployment",
-            ("250m", "2Gi", "3Gi"),
+            ("250m", "2Gi", "6Gi"),
             ("20m", "64Mi", "128Mi"),
             init=[("300m", "64Mi", "128Mi"), ("10m", "4Gi", "128Mi")],
         )
-        self.assertEqual(self.totals(deployment), (300, 4096, 3200))
+        self.assertEqual(self.totals(deployment), (300, 4096, 6272))
 
     def test_rejects_sidecar_init_container(self) -> None:
-        spec = pod("Deployment", ("250m", "2Gi", "3Gi"))["spec"]["template"]["spec"]
+        spec = pod("Deployment", ("250m", "2Gi", "6Gi"))["spec"]["template"]["spec"]
         spec["initContainers"] = [container("20m", "64Mi", "128Mi", restartPolicy="Always")]
         with self.assertRaisesRegex(SystemExit, "sidecar init containers"):
             pod_resource_totals(spec)
@@ -69,7 +69,7 @@ class PodResourceTotalsTest(unittest.TestCase):
 # PR 하나의 render(앱+Mailpit, createdb, dropdb)를 두 슬롯만큼 더한 값이 quota와 맞아야 한다.
 class PreviewBudgetArithmeticTest(unittest.TestCase):
     PR_RESOURCES = [
-        pod("Deployment", ("250m", "2Gi", "3Gi"), ("20m", "64Mi", "128Mi")),
+        pod("Deployment", ("250m", "2Gi", "6Gi"), ("20m", "64Mi", "128Mi")),
         pod("Job", ("100m", "128Mi", "512Mi")),
         pod("Job", ("50m", "64Mi", "128Mi")),
     ]
@@ -98,7 +98,7 @@ class PreviewBudgetArithmeticTest(unittest.TestCase):
         with_init = [
             pod(
                 "Deployment",
-                ("250m", "2Gi", "3Gi"),
+                ("250m", "2Gi", "6Gi"),
                 ("20m", "64Mi", "128Mi"),
                 init=[("20m", "64Mi", "128Mi")],
             ),
@@ -112,11 +112,11 @@ class PreviewBudgetArithmeticTest(unittest.TestCase):
         for current, single_dropdb in (
             ("requests.cpu: 1120m", "requests.cpu: 1070m"),
             ("requests.memory: 6720Mi", "requests.memory: 6656Mi"),
-            ("limits.memory: 9856Mi", "limits.memory: 9728Mi"),
+            ("limits.memory: 16000Mi", "limits.memory: 15872Mi"),
         ):
             text = text.replace(current, single_dropdb)
         quota.write_text(text, encoding="utf-8")
-        with self.assertRaisesRegex(SystemExit, r"quota \[1070, 6656, 9728\]"):
+        with self.assertRaisesRegex(SystemExit, r"quota \[1070, 6656, 15872\]"):
             self.validate(self.PR_RESOURCES)
 
     def test_rejects_pr_persistent_volume_claim(self) -> None:

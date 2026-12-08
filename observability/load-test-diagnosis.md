@@ -28,7 +28,7 @@
 | ⑤ `운영 앱 p95 응답시간`·`운영 앱 5xx 비율`이 테스트 시각에 함께 오름 | 같은 서버를 쓰는 운영 사용자가 영향을 받는 중 | rate 를 낮추거나 테스트를 멈춘다 |
 | ② JVM blocked 스레드 급증 | 락 또는 커넥션 대기 — JVM 안의 대기열 | Hikari pending 과 시각 비교. runnable 이 코어 수보다 훨씬 높으면 CPU 경쟁 |
 
-- **앱 CPU**는 ② `앱 컨테이너 CPU (limit 대비)`로 본다. ② `앱 CPU 사용률 (JVM이 보는 process vs host)`의 `process_cpu_usage`는 JVM 이 보는 CPU 2개 기준이고 limit 은 1.5코어라, limit 에 붙어도 약 75% 로 보인다.
+- **앱 CPU**는 ② `앱 컨테이너 CPU (limit 대비)`로 본다. ② `앱 CPU 사용률 (JVM이 보는 process vs host)`의 `process_cpu_usage`는 JVM 이 보는 CPU 개수(limit 을 올림한 값) 기준이다. preview 는 limit 3코어라 limit 대비와 같지만, dev 는 limit 1.5코어를 CPU 2개로 보므로 limit 에 붙어도 약 75% 로 보인다.
 - **DB CPU**는 ④ `DB 컨테이너 CPU (limit 대비)`로 본다.
 - ② 앱 컨테이너 패널은 `$service` 의 PR Pod 만 그린다. ④ 행은 namespace 전체라 다른 PR 앱이 떠 있으면 그 Pod 도 따로 그려진다.
 - ③ DB 내부 행은 preview 에서만 채워진다. dev 에는 postgres-exporter 가 없어 dev 에서는 ③ 을 보라는 줄(커넥션 상태별·락·캐시 적중률·임시파일)을 판정할 수 없다.
