@@ -15,6 +15,7 @@
 | Hikari pending>0 + DB CPU 높음 | DB 가 못 받아줌 — 쿼리/인덱스 문제 | ③ 락·④ `IO 대기 PSI (컨테이너별)`의 postgres 확인. 쿼리 튜닝 대상 |
 | Hikari pending>0 + DB CPU 낮음 | 풀 크기 부족 또는 **트랜잭션이 커넥션을 오래 점유** | ③ 커넥션 상태별 — `idle in transaction` 누적이면 트랜잭션 범위 문제 |
 | Tomcat busy=max + Hikari 여유 | 스레드풀 병목 — DB 아닌 느린 것(외부 API 등)에 스레드가 묶임 | 트레이싱으로 느린 구간 특정 |
+| ② `채팅 realtime 지연 p95`의 큐 대기 상승 (+ `채팅 스레드풀 — 활성 스레드`가 점선(max)에 붙음, `큐 남은 자리` 감소) | 해당 채팅·WebSocket 스레드풀 부족 | 판정은 구간 전체를 세는 큐 대기 p95 로 한다. 스레드·큐 패널은 30초 표본이라 짧은 포화를 놓칠 수 있다. 같은 패널의 JDBC 커넥션 획득 p95와 Hikari pending 이 함께 오르면 스레드를 늘려도 커넥션 풀·DB 에서 막힌다 |
 | p95 만 튀고 avg 정상 | **tail latency** — GC stop-the-world, 락 경합, 특정 느린 쿼리 | ② `GC overhead` 스파이크와 시각 비교. 이 패널은 구간 평균이라 짧은 stop-the-world 는 묻힐 수 있다 |
 | VUs 급증 (arrival-rate 실행 중) | SUT 지연으로 동시성이 축적되는 중 — 그 자체가 포화 신호 | 포화점을 이미 지났다는 뜻 |
 | ④ `CPU 대기 PSI (컨테이너별)` 상승 + 컨테이너 CPU 는 limit 보다 낮고 ② `앱 CPU throttling`도 낮음 | **서버 CPU 경쟁** — limit 에 닿지 않았는데 CPU 를 못 받는다 | ⑤ `서버 CPU 사용률 · steal` ≈100% 면 **측정 무효 가능**. 이 패널은 서버 전체라 운영 앱·DB 부하와, k6 를 같은 서버에서 돌린 몫이 섞인다. rate 를 낮추거나 k6 를 다른 머신에서 돌린다 |

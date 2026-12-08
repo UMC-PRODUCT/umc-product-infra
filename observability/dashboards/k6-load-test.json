@@ -959,7 +959,7 @@
     {
       "id": 15,
       "type": "row",
-      "title": "② 앱 내부 ($service · Hikari · Tomcat · JVM · 컨테이너 CPU · 메모리)",
+      "title": "② 앱 내부 ($service · Hikari · Tomcat · JVM · 컨테이너 CPU · 메모리 · 채팅 스레드풀)",
       "collapsed": false,
       "gridPos": {
         "x": 0,
@@ -1736,13 +1736,230 @@
       }
     },
     {
+      "id": 67,
+      "type": "timeseries",
+      "title": "채팅 스레드풀 — 활성 스레드",
+      "description": "WebSocket inbound(clientInboundChannelExecutor), outbound(webSocketOutboundExecutor), 채팅 realtime(communityChatRealtimeExecutor·realtimeOutboxExecutor) 풀에서 일하는 스레드 수. 점선은 풀별 최대 스레드다. 실선이 점선에 붙으면 그 풀은 더 받을 스레드가 없다 — 옆 '큐 남은 자리'와 Hikari 패널을 같이 본다. 대상 풀은 지금 core와 max가 같아 이 판정이 맞고, core < max로 바꾸면 큐가 먼저 찬 뒤 스레드가 늘어난다. 스레드·큐 값은 앱이 30초마다 보내는 순간값이라 그 사이의 짧은 포화는 놓칠 수 있다. 포화 판정의 주 근거는 오른쪽 '채팅 realtime 지연 p95'의 큐 대기다.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 63,
+        "w": 8,
+        "h": 7
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 10,
+            "showPoints": "never"
+          },
+          "min": 0,
+          "decimals": 0
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byFrameRefID",
+              "options": "B"
+            },
+            "properties": [
+              {
+                "id": "custom.lineStyle",
+                "value": {
+                  "fill": "dash",
+                  "dash": [
+                    10,
+                    10
+                  ]
+                }
+              },
+              {
+                "id": "custom.fillOpacity",
+                "value": 0
+              },
+              {
+                "id": "custom.lineWidth",
+                "value": 1
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": {
+          "showLegend": true,
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "max by (name) (executor_active_threads{application=\"$service\", application=~\"dev-umc-product|preview-umc-product-pr[0-9]+\", name=~\"clientInboundChannelExecutor|webSocketOutboundExecutor|communityChatRealtimeExecutor|realtimeOutboxExecutor\"})",
+          "legendFormat": "{{name}} active"
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "max by (name) (executor_pool_max_threads{application=\"$service\", application=~\"dev-umc-product|preview-umc-product-pr[0-9]+\", name=~\"clientInboundChannelExecutor|webSocketOutboundExecutor|communityChatRealtimeExecutor|realtimeOutboxExecutor\"})",
+          "legendFormat": "{{name}} max"
+        }
+      ]
+    },
+    {
+      "id": 68,
+      "type": "timeseries",
+      "title": "채팅 스레드풀 — 큐 남은 자리",
+      "description": "풀별 대기열에 더 들어갈 수 있는 남은 자리 수(executor_queue_remaining_tasks). 0이면 큐가 꽉 차 새 작업이 거부되거나 호출한 스레드에서 실행된다(풀의 거부 정책에 따름). 아래 표의 Min이 0이면 그 구간에 큐가 꽉 찬 표본이 있었다. Min이 0이 아니어도 꽉 차지 않았다는 뜻은 아니다. 풀마다 큐 크기가 3~4096으로 달라 세로축은 symlog(2배 간격)다. 스레드·큐 값은 앱이 30초마다 보내는 순간값이라 그 사이의 짧은 포화는 놓칠 수 있다. 포화 판정의 주 근거는 오른쪽 '채팅 realtime 지연 p95'의 큐 대기다.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 8,
+        "y": 63,
+        "w": 8,
+        "h": 7
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "scaleDistribution": {
+              "type": "symlog",
+              "log": 2,
+              "linearThreshold": 1
+            }
+          },
+          "min": 0,
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "showLegend": true,
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull",
+            "min"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "min by (name) (executor_queue_remaining_tasks{application=\"$service\", application=~\"dev-umc-product|preview-umc-product-pr[0-9]+\", name=~\"clientInboundChannelExecutor|webSocketOutboundExecutor|communityChatRealtimeExecutor|realtimeOutboxExecutor\"})",
+          "legendFormat": "{{name}}"
+        }
+      ]
+    },
+    {
+      "id": 69,
+      "type": "timeseries",
+      "title": "채팅 realtime 지연 p95",
+      "description": "채팅 realtime 작업이 큐에서 기다린 시간과 JDBC 커넥션을 얻기까지 기다린 시간의 p95. 구간 안의 모든 작업을 세는 histogram이라 스레드풀 포화 판정의 주 근거다. 큐 대기만 오르면 채팅 스레드풀 부족, JDBC 획득도 같이 오르면 커넥션 풀(Hikari)·DB 쪽 병목이다. histogram 버킷이 1ms부터라 1ms 미만 대기도 약 1ms로 보인다.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 16,
+        "y": 63,
+        "w": 8,
+        "h": 7
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ms",
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 10,
+            "showPoints": "never"
+          },
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "showLegend": true,
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "histogram_quantile(0.95, sum by (le) (rate(community_chat_realtime_queue_wait_milliseconds_bucket{application=\"$service\", application=~\"dev-umc-product|preview-umc-product-pr[0-9]+\"}[$__rate_interval])))",
+          "legendFormat": "큐 대기 p95"
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "histogram_quantile(0.95, sum by (le) (rate(community_chat_realtime_jdbc_acquire_milliseconds_bucket{application=\"$service\", application=~\"dev-umc-product|preview-umc-product-pr[0-9]+\"}[$__rate_interval])))",
+          "legendFormat": "JDBC 커넥션 획득 p95"
+        }
+      ]
+    },
+    {
       "id": 22,
       "type": "row",
       "title": "③ DB 내부 (postgres-exporter) — preview만 채워진다. dev는 exporter가 없다",
       "collapsed": true,
       "gridPos": {
         "x": 0,
-        "y": 63,
+        "y": 70,
         "w": 24,
         "h": 1
       },
@@ -1758,7 +1975,7 @@
           },
           "gridPos": {
             "x": 0,
-            "y": 64,
+            "y": 71,
             "w": 8,
             "h": 7
           },
@@ -1818,7 +2035,7 @@
           },
           "gridPos": {
             "x": 8,
-            "y": 64,
+            "y": 71,
             "w": 8,
             "h": 7
           },
@@ -1894,7 +2111,7 @@
           },
           "gridPos": {
             "x": 16,
-            "y": 64,
+            "y": 71,
             "w": 8,
             "h": 7
           },
@@ -1948,7 +2165,7 @@
           },
           "gridPos": {
             "x": 0,
-            "y": 71,
+            "y": 78,
             "w": 8,
             "h": 7
           },
@@ -1999,7 +2216,7 @@
           },
           "gridPos": {
             "x": 8,
-            "y": 71,
+            "y": 78,
             "w": 8,
             "h": 7
           },
@@ -2050,7 +2267,7 @@
           },
           "gridPos": {
             "x": 16,
-            "y": 71,
+            "y": 78,
             "w": 8,
             "h": 7
           },
@@ -2124,7 +2341,7 @@
       "collapsed": false,
       "gridPos": {
         "x": 0,
-        "y": 78,
+        "y": 85,
         "w": 24,
         "h": 1
       }
@@ -2180,7 +2397,7 @@
       ],
       "gridPos": {
         "x": 0,
-        "y": 79,
+        "y": 86,
         "w": 12,
         "h": 7
       }
@@ -2242,7 +2459,7 @@
       ],
       "gridPos": {
         "x": 12,
-        "y": 79,
+        "y": 86,
         "w": 6,
         "h": 7
       }
@@ -2302,7 +2519,7 @@
       ],
       "gridPos": {
         "x": 18,
-        "y": 79,
+        "y": 86,
         "w": 6,
         "h": 7
       }
@@ -2355,7 +2572,7 @@
       ],
       "gridPos": {
         "x": 0,
-        "y": 86,
+        "y": 93,
         "w": 8,
         "h": 6
       }
@@ -2408,7 +2625,7 @@
       ],
       "gridPos": {
         "x": 8,
-        "y": 86,
+        "y": 93,
         "w": 8,
         "h": 6
       }
@@ -2461,7 +2678,7 @@
       ],
       "gridPos": {
         "x": 16,
-        "y": 86,
+        "y": 93,
         "w": 8,
         "h": 6
       }
@@ -2477,7 +2694,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 92,
+        "y": 99,
         "w": 8,
         "h": 6
       },
@@ -2530,7 +2747,7 @@
       },
       "gridPos": {
         "x": 8,
-        "y": 92,
+        "y": 99,
         "w": 8,
         "h": 6
       },
@@ -2584,7 +2801,7 @@
       },
       "gridPos": {
         "x": 16,
-        "y": 92,
+        "y": 99,
         "w": 8,
         "h": 6
       },
@@ -2676,7 +2893,7 @@
       "collapsed": true,
       "gridPos": {
         "x": 0,
-        "y": 98,
+        "y": 105,
         "w": 24,
         "h": 1
       },
@@ -2692,7 +2909,7 @@
           },
           "gridPos": {
             "x": 0,
-            "y": 99,
+            "y": 106,
             "w": 6,
             "h": 6
           },
@@ -2786,7 +3003,7 @@
           },
           "gridPos": {
             "x": 6,
-            "y": 99,
+            "y": 106,
             "w": 6,
             "h": 6
           },
@@ -2865,7 +3082,7 @@
           },
           "gridPos": {
             "x": 12,
-            "y": 99,
+            "y": 106,
             "w": 6,
             "h": 6
           },
@@ -2927,7 +3144,7 @@
           },
           "gridPos": {
             "x": 18,
-            "y": 99,
+            "y": 106,
             "w": 6,
             "h": 6
           },
@@ -2994,7 +3211,7 @@
           },
           "gridPos": {
             "x": 0,
-            "y": 105,
+            "y": 112,
             "w": 6,
             "h": 6
           },
@@ -3048,7 +3265,7 @@
           },
           "gridPos": {
             "x": 6,
-            "y": 105,
+            "y": 112,
             "w": 6,
             "h": 6
           },
@@ -3144,7 +3361,7 @@
           ],
           "gridPos": {
             "x": 12,
-            "y": 105,
+            "y": 112,
             "w": 6,
             "h": 6
           }
@@ -3196,7 +3413,7 @@
           ],
           "gridPos": {
             "x": 18,
-            "y": 105,
+            "y": 112,
             "w": 6,
             "h": 6
           }
