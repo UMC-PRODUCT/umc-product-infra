@@ -173,6 +173,15 @@ def validate_preview_budget() -> None:
         and preview_values["ingress"]["enabled"] is False,
         "preview: standalone values must remain disabled without PR metadata",
     )
+    prod_values = yaml.safe_load(
+        (common.ROOT / "charts" / "umc-product-server" / "values-prod.yaml").read_text(
+            encoding="utf-8"
+        )
+    )
+    require(
+        preview_values["resources"]["limits"] == prod_values["resources"]["limits"],
+        "preview: app limits must equal prod so load-test results transfer",
+    )
     require(
         preview_values["certificate"]["enabled"] is False,
         "preview: chart must disable per-PR Certificates",

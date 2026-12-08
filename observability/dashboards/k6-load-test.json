@@ -1196,7 +1196,7 @@
       "id": 19,
       "type": "timeseries",
       "title": "앱 CPU 사용률 (JVM이 보는 process vs host)",
-      "description": "JVM이 보는 CPU 2개 기준 비율이라 limit 1.5코어 대비 값이 아니다. limit 대비는 아래 컨테이너 CPU 패널로 본다. GC(오른쪽)가 낮은데 이게 높으면 순수 연산(직렬화·로깅) 비용이다.",
+      "description": "JVM이 보는 CPU 개수(limit 올림) 기준 비율이라 dev(limit 1.5코어, CPU 2개)에서는 limit 대비 값이 아니다. limit 대비는 아래 컨테이너 CPU 패널로 본다. GC(오른쪽)가 낮은데 이게 높으면 순수 연산(직렬화·로깅) 비용이다.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -1535,7 +1535,7 @@
       "id": 56,
       "type": "timeseries",
       "title": "앱 컨테이너 CPU (limit 대비)",
-      "description": "cAdvisor 기준 앱 컨테이너 CPU를 CPU limit(1.5코어)으로 나눈 값. 100%에 붙으면 CPU가 먼저 찼다. $service의 Pod만 그린다. 다른 PR 앱이 같이 떠 있어도 섞이지 않는다.",
+      "description": "cAdvisor 기준 앱 컨테이너 CPU를 CPU limit(dev 1.5코어, preview 3코어)으로 나눈 값. 100%에 붙으면 CPU가 먼저 찼다. $service의 Pod만 그린다. 다른 PR 앱이 같이 떠 있어도 섞이지 않는다.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
