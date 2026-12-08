@@ -1751,7 +1751,7 @@
           "id": 23,
           "type": "timeseries",
           "title": "커넥션 (상태별) vs max",
-          "description": "active 급증 + ② pending 증가 = 커넥션 병목. idle in transaction 누적도 위험 신호. 상태별 선은 선택한 PR DB의 커넥션이고, max_connections와 비교할 값은 같은 서버의 다른 PR 앱·Job까지 합한 '서버 전체 사용 중' 선이다.",
+          "description": "active 급증 + ② pending 증가 = 커넥션 병목. idle in transaction 누적도 위험 신호.",
           "datasource": {
             "type": "prometheus",
             "uid": "prometheus"
@@ -1896,7 +1896,7 @@
           "id": 25,
           "type": "timeseries",
           "title": "캐시 적중률",
-          "description": "0.99 아래로 지속 하락 = 워킹셋이 shared_buffers 초과. PR DB가 shared_buffers보다 작으면 데이터가 한 번 올라온 뒤 100% 근처가 정상이므로 오른쪽 축의 버퍼 미스 읽기(blocks/s)를 함께 본다. 버퍼 미스는 shared_buffers에 없던 블록이며 OS 페이지 캐시에서 읽힌 것도 포함한다. 실제 디스크 대기인지는 ④ IO 대기 PSI의 postgres와 대조한다.",
+          "description": "선택한 PR DB의 버퍼 캐시 적중률과 오른쪽 축의 버퍼 미스 읽기(OS 캐시 포함).",
           "datasource": {
             "type": "prometheus",
             "uid": "prometheus"
@@ -3304,7 +3304,7 @@
       {
         "name": "pr_db",
         "label": "pr_db",
-        "description": "$service의 PR 번호로 만든 Preview PR database 이름(umc_product_prN). dev면 비어 ③ 행이 비어 있다.",
+        "description": "$service의 PR 번호로 만든 database 이름. argocd/applications/preview/applicationset.yaml의 createDatabase.name 규칙(umc_product_pr<PR 번호>)을 따른다.",
         "type": "query",
         "hide": 2,
         "datasource": {
