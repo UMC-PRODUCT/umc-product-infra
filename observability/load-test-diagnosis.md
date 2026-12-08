@@ -15,6 +15,8 @@
 | Hikari pending>0 + DB CPU 높음 | DB 가 못 받아줌 — 쿼리/인덱스 문제 | ③ 락·④ `IO 대기 PSI (컨테이너별)`의 postgres 확인. 쿼리 튜닝 대상 |
 | Hikari pending>0 + DB CPU 낮음 | 풀 크기 부족 또는 **트랜잭션이 커넥션을 오래 점유** | ③ 커넥션 상태별 — `idle in transaction` 누적이면 트랜잭션 범위 문제 |
 | Tomcat busy=max + Hikari 여유 | 스레드풀 병목 — DB 아닌 느린 것(외부 API 등)에 스레드가 묶임 | 트레이싱으로 느린 구간 특정 |
+| ② `채팅 realtime 지연 p95`의 큐 대기 p95 상승 | `communityChatRealtimeExecutor` 스레드 부족 | 큐 대기 p95 는 이 풀만 재며 구간의 모든 작업을 센다. 같은 패널의 `JDBC 획득 p95 (realtime executor)`와 Hikari pending 이 함께 오르면 스레드를 늘려도 커넥션 풀·DB 에서 막힌다 |
+| ② `채팅 스레드풀 — 활성 스레드`에서 `clientInboundChannelExecutor`(채팅 전송 STOMP 처리)·`webSocketOutboundExecutor` 실선이 점선(max)에 계속 붙음 | WebSocket inbound·outbound 스레드풀 부족 | 두 풀은 큐 대기 지표가 없어 활성 스레드가 max 에 머무는지로 본다. `큐 남은 자리` Min 이 0 이면 그 구간에 큐가 꽉 찬 표본이 있었다. ② Hikari pending·acquire 대기시간이 같이 오르면 스레드가 DB 커넥션을 기다리는 중이다. 스레드·큐 패널은 순간값 표본이라 표본 간격 사이의 짧은 포화는 놓칠 수 있다 |
 | p95 만 튀고 avg 정상 | **tail latency** — GC stop-the-world, 락 경합, 특정 느린 쿼리 | ② `GC overhead` 스파이크와 시각 비교. 이 패널은 구간 평균이라 짧은 stop-the-world 는 묻힐 수 있다 |
 | VUs 급증 (arrival-rate 실행 중) | SUT 지연으로 동시성이 축적되는 중 — 그 자체가 포화 신호 | 포화점을 이미 지났다는 뜻 |
 | ④ `CPU 대기 PSI (컨테이너별)` 상승 + 컨테이너 CPU 는 limit 보다 낮고 ② `앱 CPU throttling`도 낮음 | **서버 CPU 경쟁** — limit 에 닿지 않았는데 CPU 를 못 받는다 | ⑤ `서버 CPU 사용률 · steal` ≈100% 면 **측정 무효 가능**. 이 패널은 서버 전체라 운영 앱·DB 부하와, k6 를 같은 서버에서 돌린 몫이 섞인다. rate 를 낮추거나 k6 를 다른 머신에서 돌린다 |
@@ -31,6 +33,7 @@
 - **앱 CPU**는 ② `앱 컨테이너 CPU (limit 대비)`로 본다. ② `앱 CPU 사용률 (JVM이 보는 process vs host)`의 `process_cpu_usage`는 JVM 이 보는 CPU 개수(limit 을 올림한 값) 기준이다. preview 는 limit 3코어라 limit 대비와 같지만, dev 는 limit 1.5코어를 CPU 2개로 보므로 limit 에 붙어도 약 75% 로 보인다.
 - **DB CPU**는 ④ `DB 컨테이너 CPU (limit 대비)`로 본다.
 - ② 앱 컨테이너 패널은 `$service` 의 PR Pod 만 그린다. ④ 행은 namespace 전체라 다른 PR 앱이 떠 있으면 그 Pod 도 따로 그려진다.
+- ② 채팅 스레드풀 패널의 `realtimeOutboxExecutor` 는 워커가 스레드 수만큼만 작업을 넣어 큐가 거의 차지 않는다. `큐 남은 자리`가 그대로여도 여유가 있다는 뜻은 아니고, 활성 스레드가 max 에 붙었는지로 본다.
 - ③ DB 내부 행은 preview 에서 `$service` 의 PR database 만 그린다. dev 에는 postgres-exporter 가 없어 ③ 을 보라는 줄(커넥션 상태별·락·캐시 적중률·임시파일)을 판정할 수 없다. `커넥션 (상태별) vs max` 의 `max_connections` 는 서버 전체 한도라 같은 패널의 '서버 전체 사용 중' 선과 비교한다.
 - PR DB 가 shared_buffers 보다 작으면 캐시 적중률은 100% 근처가 정상이므로 같은 패널의 버퍼 미스 읽기(blocks/s)를 함께 본다. 버퍼 미스는 shared_buffers 에 없던 블록이고 OS 페이지 캐시에서 읽힌 것도 포함하므로, 실제 디스크 대기인지는 ④ `IO 대기 PSI (컨테이너별)` 의 postgres 와 대조한다.
 

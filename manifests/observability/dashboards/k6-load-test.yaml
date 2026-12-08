@@ -978,7 +978,7 @@ data:
           },
           "id": 15,
           "panels": [],
-          "title": "② 앱 내부 ($service · Hikari · Tomcat · JVM · 컨테이너 CPU · 메모리)",
+          "title": "② 앱 내부 ($service)",
           "type": "row"
         },
         {
@@ -1748,12 +1748,229 @@ data:
           "type": "timeseries"
         },
         {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "description": "풀별로 일하는 스레드 수(실선)와 최대 스레드 수(점선). 순간값 표본이라 표본 간격 사이의 짧은 포화는 놓칠 수 있다.",
+          "fieldConfig": {
+            "defaults": {
+              "custom": {
+                "drawStyle": "line",
+                "fillOpacity": 10,
+                "lineWidth": 2,
+                "showPoints": "never"
+              },
+              "decimals": 0,
+              "min": 0,
+              "unit": "short"
+            },
+            "overrides": [
+              {
+                "matcher": {
+                  "id": "byFrameRefID",
+                  "options": "B"
+                },
+                "properties": [
+                  {
+                    "id": "custom.lineStyle",
+                    "value": {
+                      "dash": [
+                        10,
+                        10
+                      ],
+                      "fill": "dash"
+                    }
+                  },
+                  {
+                    "id": "custom.fillOpacity",
+                    "value": 0
+                  },
+                  {
+                    "id": "custom.lineWidth",
+                    "value": 1
+                  }
+                ]
+              }
+            ]
+          },
+          "gridPos": {
+            "h": 7,
+            "w": 8,
+            "x": 0,
+            "y": 63
+          },
+          "id": 67,
+          "options": {
+            "legend": {
+              "calcs": [
+                "lastNotNull",
+                "max"
+              ],
+              "displayMode": "table",
+              "placement": "bottom",
+              "showLegend": true
+            },
+            "tooltip": {
+              "mode": "multi",
+              "sort": "desc"
+            }
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "expr": "max by (name) (executor_active_threads{application=\"$service\", application=~\"dev-umc-product|preview-umc-product-pr[0-9]+\", name=~\"$chat_executor\"})",
+              "legendFormat": "{{name}} active",
+              "refId": "A"
+            },
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "expr": "max by (name) (executor_pool_max_threads{application=\"$service\", application=~\"dev-umc-product|preview-umc-product-pr[0-9]+\", name=~\"$chat_executor\"})",
+              "legendFormat": "{{name}} max",
+              "refId": "B"
+            }
+          ],
+          "title": "채팅 스레드풀 — 활성 스레드",
+          "type": "timeseries"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "description": "풀별 대기열에 더 들어갈 수 있는 남은 자리 수와 구간 최솟값(표의 Min). 풀마다 큐 크기가 달라 symlog 축이고, 순간값 표본이라 표본 간격 사이의 짧은 포화는 놓칠 수 있다.",
+          "fieldConfig": {
+            "defaults": {
+              "custom": {
+                "drawStyle": "line",
+                "fillOpacity": 10,
+                "lineWidth": 2,
+                "scaleDistribution": {
+                  "linearThreshold": 1,
+                  "log": 2,
+                  "type": "symlog"
+                },
+                "showPoints": "never"
+              },
+              "decimals": 0,
+              "min": 0,
+              "unit": "short"
+            },
+            "overrides": []
+          },
+          "gridPos": {
+            "h": 7,
+            "w": 8,
+            "x": 8,
+            "y": 63
+          },
+          "id": 68,
+          "options": {
+            "legend": {
+              "calcs": [
+                "lastNotNull",
+                "min"
+              ],
+              "displayMode": "table",
+              "placement": "bottom",
+              "showLegend": true
+            },
+            "tooltip": {
+              "mode": "multi",
+              "sort": "desc"
+            }
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "expr": "min by (name) (executor_queue_remaining_tasks{application=\"$service\", application=~\"dev-umc-product|preview-umc-product-pr[0-9]+\", name=~\"$chat_executor\"})",
+              "legendFormat": "{{name}}",
+              "refId": "A"
+            }
+          ],
+          "title": "채팅 스레드풀 — 큐 남은 자리",
+          "type": "timeseries"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "description": "communityChatRealtimeExecutor 작업의 큐 대기 시간과 JDBC 커넥션 획득 시간 p95(histogram). 버킷이 1ms부터라 1ms 미만 대기도 약 1ms로 보인다.",
+          "fieldConfig": {
+            "defaults": {
+              "custom": {
+                "drawStyle": "line",
+                "fillOpacity": 10,
+                "lineWidth": 2,
+                "showPoints": "never"
+              },
+              "min": 0,
+              "unit": "ms"
+            },
+            "overrides": []
+          },
+          "gridPos": {
+            "h": 7,
+            "w": 8,
+            "x": 16,
+            "y": 63
+          },
+          "id": 69,
+          "options": {
+            "legend": {
+              "calcs": [
+                "lastNotNull",
+                "max"
+              ],
+              "displayMode": "table",
+              "placement": "bottom",
+              "showLegend": true
+            },
+            "tooltip": {
+              "mode": "multi",
+              "sort": "desc"
+            }
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "expr": "histogram_quantile(0.95, sum by (le) (rate(community_chat_realtime_queue_wait_milliseconds_bucket{application=\"$service\", application=~\"dev-umc-product|preview-umc-product-pr[0-9]+\"}[$__rate_interval])))",
+              "legendFormat": "큐 대기 p95",
+              "refId": "A"
+            },
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "expr": "histogram_quantile(0.95, sum by (le) (rate(community_chat_realtime_jdbc_acquire_milliseconds_bucket{application=\"$service\", application=~\"dev-umc-product|preview-umc-product-pr[0-9]+\"}[$__rate_interval])))",
+              "legendFormat": "JDBC 획득 p95 (realtime executor)",
+              "refId": "B"
+            }
+          ],
+          "title": "채팅 realtime 지연 p95",
+          "type": "timeseries"
+        },
+        {
           "collapsed": true,
           "gridPos": {
             "h": 1,
             "w": 24,
             "x": 0,
-            "y": 63
+            "y": 70
           },
           "id": 22,
           "panels": [
@@ -1779,7 +1996,7 @@ data:
                 "h": 7,
                 "w": 8,
                 "x": 0,
-                "y": 64
+                "y": 71
               },
               "id": 23,
               "options": {
@@ -1864,7 +2081,7 @@ data:
                 "h": 7,
                 "w": 8,
                 "x": 8,
-                "y": 64
+                "y": 71
               },
               "id": 24,
               "options": {
@@ -1959,7 +2176,7 @@ data:
                 "h": 7,
                 "w": 8,
                 "x": 16,
-                "y": 64
+                "y": 71
               },
               "id": 25,
               "options": {
@@ -2019,7 +2236,7 @@ data:
                 "h": 7,
                 "w": 8,
                 "x": 0,
-                "y": 71
+                "y": 78
               },
               "id": 26,
               "options": {
@@ -2070,7 +2287,7 @@ data:
                 "h": 7,
                 "w": 8,
                 "x": 8,
-                "y": 71
+                "y": 78
               },
               "id": 27,
               "options": {
@@ -2137,7 +2354,7 @@ data:
                 "h": 7,
                 "w": 8,
                 "x": 16,
-                "y": 71
+                "y": 78
               },
               "id": 28,
               "options": {
@@ -2185,7 +2402,7 @@ data:
             "h": 1,
             "w": 24,
             "x": 0,
-            "y": 78
+            "y": 85
           },
           "id": 29,
           "title": "④ $env 컨테이너 자원 — 메모리 · 압박 · 재시작",
@@ -2218,7 +2435,7 @@ data:
             "h": 7,
             "w": 12,
             "x": 0,
-            "y": 79
+            "y": 86
           },
           "id": 59,
           "options": {
@@ -2271,7 +2488,7 @@ data:
             "h": 7,
             "w": 6,
             "x": 12,
-            "y": 79
+            "y": 86
           },
           "id": 60,
           "options": {
@@ -2331,7 +2548,7 @@ data:
             "h": 7,
             "w": 6,
             "x": 18,
-            "y": 79
+            "y": 86
           },
           "id": 61,
           "options": {
@@ -2393,7 +2610,7 @@ data:
             "h": 6,
             "w": 8,
             "x": 0,
-            "y": 86
+            "y": 93
           },
           "id": 62,
           "options": {
@@ -2446,7 +2663,7 @@ data:
             "h": 6,
             "w": 8,
             "x": 8,
-            "y": 86
+            "y": 93
           },
           "id": 63,
           "options": {
@@ -2499,7 +2716,7 @@ data:
             "h": 6,
             "w": 8,
             "x": 16,
-            "y": 86
+            "y": 93
           },
           "id": 64,
           "options": {
@@ -2552,7 +2769,7 @@ data:
             "h": 6,
             "w": 8,
             "x": 0,
-            "y": 92
+            "y": 99
           },
           "id": 39,
           "options": {
@@ -2606,7 +2823,7 @@ data:
             "h": 6,
             "w": 8,
             "x": 8,
-            "y": 92
+            "y": 99
           },
           "id": 40,
           "options": {
@@ -2693,7 +2910,7 @@ data:
             "h": 6,
             "w": 8,
             "x": 16,
-            "y": 92
+            "y": 99
           },
           "id": 41,
           "options": {
@@ -2737,7 +2954,7 @@ data:
             "h": 1,
             "w": 24,
             "x": 0,
-            "y": 98
+            "y": 105
           },
           "id": 38,
           "panels": [
@@ -2779,7 +2996,7 @@ data:
                 "h": 6,
                 "w": 6,
                 "x": 0,
-                "y": 99
+                "y": 106
               },
               "id": 50,
               "options": {
@@ -2876,7 +3093,7 @@ data:
                 "h": 6,
                 "w": 6,
                 "x": 6,
-                "y": 99
+                "y": 106
               },
               "id": 30,
               "options": {
@@ -2938,7 +3155,7 @@ data:
                 "h": 6,
                 "w": 6,
                 "x": 12,
-                "y": 99
+                "y": 106
               },
               "id": 32,
               "options": {
@@ -3014,7 +3231,7 @@ data:
                 "h": 6,
                 "w": 6,
                 "x": 18,
-                "y": 99
+                "y": 106
               },
               "id": 53,
               "options": {
@@ -3068,7 +3285,7 @@ data:
                 "h": 6,
                 "w": 6,
                 "x": 0,
-                "y": 105
+                "y": 112
               },
               "id": 34,
               "options": {
@@ -3119,7 +3336,7 @@ data:
                 "h": 6,
                 "w": 6,
                 "x": 6,
-                "y": 105
+                "y": 112
               },
               "id": 52,
               "options": {
@@ -3180,7 +3397,7 @@ data:
                 "h": 6,
                 "w": 6,
                 "x": 12,
-                "y": 105
+                "y": 112
               },
               "id": 65,
               "options": {
@@ -3232,7 +3449,7 @@ data:
                 "h": 6,
                 "w": 6,
                 "x": 18,
-                "y": 105
+                "y": 112
               },
               "id": 66,
               "options": {
@@ -3368,6 +3585,26 @@ data:
             "refresh": 2,
             "sort": 2,
             "type": "query"
+          },
+          {
+            "current": {
+              "selected": true,
+              "text": "clientInboundChannelExecutor|webSocketOutboundExecutor|communityChatRealtimeExecutor|realtimeOutboxExecutor",
+              "value": "clientInboundChannelExecutor|webSocketOutboundExecutor|communityChatRealtimeExecutor|realtimeOutboxExecutor"
+            },
+            "hide": 2,
+            "includeAll": false,
+            "multi": false,
+            "name": "chat_executor",
+            "options": [
+              {
+                "selected": true,
+                "text": "clientInboundChannelExecutor|webSocketOutboundExecutor|communityChatRealtimeExecutor|realtimeOutboxExecutor",
+                "value": "clientInboundChannelExecutor|webSocketOutboundExecutor|communityChatRealtimeExecutor|realtimeOutboxExecutor"
+              }
+            ],
+            "query": "clientInboundChannelExecutor|webSocketOutboundExecutor|communityChatRealtimeExecutor|realtimeOutboxExecutor",
+            "type": "custom"
           }
         ]
       },
