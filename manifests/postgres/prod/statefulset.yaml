@@ -55,7 +55,7 @@ spec:
             - -c
             - maintenance_work_mem=128MB
             - -c
-            - max_connections=60 # §8-4 해결: 앱 Hikari 풀 5 (chart values.yaml HIKARI_MAX_POOL_SIZE) — 60이면 충분한 여유
+            - max_connections=60 # 앱 Hikari 풀(chart의 HIKARI_MAX_POOL_SIZE)에 비해 충분한 여유
             # 쿼리별 통계. preload 목록은 서버 시작 때만 읽으므로 이 값을 바꾸면 DB Pod가 재시작된다.
             # 반영·확인·되돌리기는 docs/runbooks/postgres-query-stats.md를 따른다.
             # postgis 이미지는 이 값을 정하지 않는다. -c는 postgresql.conf·ALTER SYSTEM 값을 덮어쓰므로

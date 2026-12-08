@@ -193,7 +193,7 @@
       "id": 4,
       "type": "stat",
       "title": "Hikari pending",
-      "description": "DB 커넥션을 기다리는 요청 수. 0보다 크면 이미 커넥션 풀이 병목이다. 풀 크기는 5다(chart values.yaml의 HIKARI_MAX_POOL_SIZE).",
+      "description": "DB 커넥션을 기다리는 요청 수. 0보다 크면 이미 커넥션 풀이 병목이다. 풀 크기는 ② Hikari 커넥션 풀 패널의 max 선이다.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
