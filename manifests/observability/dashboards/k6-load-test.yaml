@@ -986,7 +986,7 @@ data:
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "description": "pending>0 지속 = 풀 고갈. DB 병목의 앱쪽 첫 증상 — ③·⑤와 같이 본다.",
+          "description": "pending>0 지속 = 풀 고갈. DB 병목의 앱쪽 첫 증상 — ③·⑤와 같이 본다. active·pending은 30초마다 찍는 순간값이라 짧은 사용은 아래 '초당 커넥션 획득 수'·'평균 동시 점유'로 본다.",
           "fieldConfig": {
             "defaults": {
               "custom": {
@@ -1080,7 +1080,7 @@ data:
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "description": "커넥션 얻기까지 대기한 시간 — pending 의 '고통 크기'. 수 ms 이상이면 풀 병목 진행 중.",
+          "description": "커넥션 얻기까지 대기한 시간 — pending 의 '고통 크기'. 수 ms 이상이면 풀 병목 진행 중. p95는 앱이 hikaricp.connections 히스토그램 버킷을 내보낼 때만 그려진다.",
           "fieldConfig": {
             "defaults": {
               "custom": {
@@ -1209,6 +1209,156 @@ data:
             "type": "prometheus",
             "uid": "prometheus"
           },
+          "description": "초당 getConnection 횟수(acquire 타이머 count의 증가율). active는 30초마다 찍는 순간값이라 짧게 쓰고 돌려준 커넥션이 0으로 보인다. 이 선은 그 사이에 커넥션을 몇 번 가져갔는지 보여 준다.",
+          "fieldConfig": {
+            "defaults": {
+              "custom": {
+                "drawStyle": "line",
+                "fillOpacity": 10,
+                "lineWidth": 2,
+                "showPoints": "never"
+              },
+              "decimals": 1,
+              "unit": "ops"
+            },
+            "overrides": []
+          },
+          "gridPos": {
+            "h": 7,
+            "w": 12,
+            "x": 0,
+            "y": 42
+          },
+          "id": 70,
+          "options": {
+            "legend": {
+              "calcs": [
+                "mean",
+                "max"
+              ],
+              "displayMode": "list",
+              "placement": "bottom",
+              "showLegend": true
+            },
+            "tooltip": {
+              "mode": "multi",
+              "sort": "desc"
+            }
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "expr": "sum(rate(hikaricp_connections_acquire_milliseconds_count{application=\"$service\", application=~\"dev-umc-product|preview-umc-product-pr[0-9]+\"}[$__rate_interval]))",
+              "legendFormat": "획득/s",
+              "refId": "A"
+            }
+          ],
+          "title": "Hikari 초당 커넥션 획득 수",
+          "type": "timeseries"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "description": "구간 동안 평균 몇 개의 커넥션이 동시에 빌려져 있었는지. 초당 커넥션 사용 시간 합(usage 타이머 sum, ms)을 1000으로 나눈 값으로, 순간값 active와 달리 짧은 사용도 모두 더한다. max 선에 가까울수록 풀이 병목이다.",
+          "fieldConfig": {
+            "defaults": {
+              "custom": {
+                "drawStyle": "line",
+                "fillOpacity": 10,
+                "lineWidth": 2,
+                "showPoints": "never"
+              },
+              "decimals": 2,
+              "min": 0,
+              "unit": "none"
+            },
+            "overrides": [
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "max"
+                },
+                "properties": [
+                  {
+                    "id": "color",
+                    "value": {
+                      "fixedColor": "#F2495C",
+                      "mode": "fixed"
+                    }
+                  },
+                  {
+                    "id": "custom.lineStyle",
+                    "value": {
+                      "dash": [
+                        10,
+                        10
+                      ],
+                      "fill": "dash"
+                    }
+                  },
+                  {
+                    "id": "custom.fillOpacity",
+                    "value": 0
+                  }
+                ]
+              }
+            ]
+          },
+          "gridPos": {
+            "h": 7,
+            "w": 12,
+            "x": 12,
+            "y": 42
+          },
+          "id": 71,
+          "options": {
+            "legend": {
+              "calcs": [
+                "mean",
+                "max"
+              ],
+              "displayMode": "list",
+              "placement": "bottom",
+              "showLegend": true
+            },
+            "tooltip": {
+              "mode": "multi",
+              "sort": "desc"
+            }
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "expr": "sum(rate(hikaricp_connections_usage_milliseconds_sum{application=\"$service\", application=~\"dev-umc-product|preview-umc-product-pr[0-9]+\"}[$__rate_interval])) / 1000",
+              "legendFormat": "평균 점유",
+              "refId": "A"
+            },
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "expr": "max(hikaricp_connections_max{application=\"$service\", application=~\"dev-umc-product|preview-umc-product-pr[0-9]+\"})",
+              "legendFormat": "max",
+              "refId": "B"
+            }
+          ],
+          "title": "Hikari 평균 동시 점유 커넥션 (usage 기준)",
+          "type": "timeseries"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
           "description": "JVM이 보는 CPU 개수(limit 올림) 기준 비율이라 dev(limit 1.5코어, CPU 2개)에서는 limit 대비 값이 아니다. limit 대비는 아래 컨테이너 CPU 패널로 본다. GC(오른쪽)가 낮은데 이게 높으면 순수 연산(직렬화·로깅) 비용이다.",
           "fieldConfig": {
             "defaults": {
@@ -1229,7 +1379,7 @@ data:
             "h": 7,
             "w": 8,
             "x": 0,
-            "y": 42
+            "y": 49
           },
           "id": 19,
           "options": {
@@ -1289,7 +1439,7 @@ data:
             "h": 7,
             "w": 8,
             "x": 8,
-            "y": 42
+            "y": 49
           },
           "id": 20,
           "options": {
@@ -1352,7 +1502,7 @@ data:
             "h": 7,
             "w": 8,
             "x": 16,
-            "y": 42
+            "y": 49
           },
           "id": 21,
           "options": {
@@ -1403,7 +1553,7 @@ data:
             "h": 7,
             "w": 8,
             "x": 0,
-            "y": 49
+            "y": 56
           },
           "id": 47,
           "options": {
@@ -1454,7 +1604,7 @@ data:
             "h": 7,
             "w": 8,
             "x": 8,
-            "y": 49
+            "y": 56
           },
           "id": 48,
           "options": {
@@ -1514,7 +1664,7 @@ data:
             "h": 7,
             "w": 8,
             "x": 16,
-            "y": 49
+            "y": 56
           },
           "id": 49,
           "options": {
@@ -1567,7 +1717,7 @@ data:
             "h": 7,
             "w": 8,
             "x": 0,
-            "y": 56
+            "y": 63
           },
           "id": 56,
           "options": {
@@ -1621,7 +1771,7 @@ data:
             "h": 7,
             "w": 8,
             "x": 8,
-            "y": 56
+            "y": 63
           },
           "id": 57,
           "options": {
@@ -1709,7 +1859,7 @@ data:
             "h": 7,
             "w": 8,
             "x": 16,
-            "y": 56
+            "y": 63
           },
           "id": 58,
           "options": {
@@ -1798,7 +1948,7 @@ data:
             "h": 7,
             "w": 8,
             "x": 0,
-            "y": 63
+            "y": 70
           },
           "id": 67,
           "options": {
@@ -1868,7 +2018,7 @@ data:
             "h": 7,
             "w": 8,
             "x": 8,
-            "y": 63
+            "y": 70
           },
           "id": 68,
           "options": {
@@ -1923,7 +2073,7 @@ data:
             "h": 7,
             "w": 8,
             "x": 16,
-            "y": 63
+            "y": 70
           },
           "id": 69,
           "options": {
@@ -1970,7 +2120,7 @@ data:
             "h": 1,
             "w": 24,
             "x": 0,
-            "y": 70
+            "y": 77
           },
           "id": 22,
           "panels": [
@@ -1996,7 +2146,7 @@ data:
                 "h": 7,
                 "w": 8,
                 "x": 0,
-                "y": 71
+                "y": 78
               },
               "id": 23,
               "options": {
@@ -2081,7 +2231,7 @@ data:
                 "h": 7,
                 "w": 8,
                 "x": 8,
-                "y": 71
+                "y": 78
               },
               "id": 24,
               "options": {
@@ -2176,7 +2326,7 @@ data:
                 "h": 7,
                 "w": 8,
                 "x": 16,
-                "y": 71
+                "y": 78
               },
               "id": 25,
               "options": {
@@ -2236,7 +2386,7 @@ data:
                 "h": 7,
                 "w": 8,
                 "x": 0,
-                "y": 78
+                "y": 85
               },
               "id": 26,
               "options": {
@@ -2287,7 +2437,7 @@ data:
                 "h": 7,
                 "w": 8,
                 "x": 8,
-                "y": 78
+                "y": 85
               },
               "id": 27,
               "options": {
@@ -2354,7 +2504,7 @@ data:
                 "h": 7,
                 "w": 8,
                 "x": 16,
-                "y": 78
+                "y": 85
               },
               "id": 28,
               "options": {
@@ -2402,7 +2552,7 @@ data:
             "h": 1,
             "w": 24,
             "x": 0,
-            "y": 85
+            "y": 92
           },
           "id": 29,
           "title": "④ $env 컨테이너 자원 — 메모리 · 압박 · 재시작",
@@ -2435,7 +2585,7 @@ data:
             "h": 7,
             "w": 12,
             "x": 0,
-            "y": 86
+            "y": 93
           },
           "id": 59,
           "options": {
@@ -2488,7 +2638,7 @@ data:
             "h": 7,
             "w": 6,
             "x": 12,
-            "y": 86
+            "y": 93
           },
           "id": 60,
           "options": {
@@ -2548,7 +2698,7 @@ data:
             "h": 7,
             "w": 6,
             "x": 18,
-            "y": 86
+            "y": 93
           },
           "id": 61,
           "options": {
@@ -2610,7 +2760,7 @@ data:
             "h": 6,
             "w": 8,
             "x": 0,
-            "y": 93
+            "y": 100
           },
           "id": 62,
           "options": {
@@ -2663,7 +2813,7 @@ data:
             "h": 6,
             "w": 8,
             "x": 8,
-            "y": 93
+            "y": 100
           },
           "id": 63,
           "options": {
@@ -2716,7 +2866,7 @@ data:
             "h": 6,
             "w": 8,
             "x": 16,
-            "y": 93
+            "y": 100
           },
           "id": 64,
           "options": {
@@ -2769,7 +2919,7 @@ data:
             "h": 6,
             "w": 8,
             "x": 0,
-            "y": 99
+            "y": 106
           },
           "id": 39,
           "options": {
@@ -2823,7 +2973,7 @@ data:
             "h": 6,
             "w": 8,
             "x": 8,
-            "y": 99
+            "y": 106
           },
           "id": 40,
           "options": {
@@ -2910,7 +3060,7 @@ data:
             "h": 6,
             "w": 8,
             "x": 16,
-            "y": 99
+            "y": 106
           },
           "id": 41,
           "options": {
@@ -2954,7 +3104,7 @@ data:
             "h": 1,
             "w": 24,
             "x": 0,
-            "y": 105
+            "y": 112
           },
           "id": 38,
           "panels": [
@@ -2996,7 +3146,7 @@ data:
                 "h": 6,
                 "w": 6,
                 "x": 0,
-                "y": 106
+                "y": 113
               },
               "id": 50,
               "options": {
@@ -3093,7 +3243,7 @@ data:
                 "h": 6,
                 "w": 6,
                 "x": 6,
-                "y": 106
+                "y": 113
               },
               "id": 30,
               "options": {
@@ -3155,7 +3305,7 @@ data:
                 "h": 6,
                 "w": 6,
                 "x": 12,
-                "y": 106
+                "y": 113
               },
               "id": 32,
               "options": {
@@ -3231,7 +3381,7 @@ data:
                 "h": 6,
                 "w": 6,
                 "x": 18,
-                "y": 106
+                "y": 113
               },
               "id": 53,
               "options": {
@@ -3285,7 +3435,7 @@ data:
                 "h": 6,
                 "w": 6,
                 "x": 0,
-                "y": 112
+                "y": 119
               },
               "id": 34,
               "options": {
@@ -3336,7 +3486,7 @@ data:
                 "h": 6,
                 "w": 6,
                 "x": 6,
-                "y": 112
+                "y": 119
               },
               "id": 52,
               "options": {
@@ -3397,7 +3547,7 @@ data:
                 "h": 6,
                 "w": 6,
                 "x": 12,
-                "y": 112
+                "y": 119
               },
               "id": 65,
               "options": {
@@ -3449,7 +3599,7 @@ data:
                 "h": 6,
                 "w": 6,
                 "x": 18,
-                "y": 112
+                "y": 119
               },
               "id": 66,
               "options": {

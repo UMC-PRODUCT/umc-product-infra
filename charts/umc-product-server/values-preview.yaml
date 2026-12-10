@@ -58,6 +58,9 @@ env:
   SPRING_PROFILES_ACTIVE: dev
   API_RATE_LIMIT_AUTH_REQUESTS_PER_SECOND: "1000"
   API_RATE_LIMIT_AUTH_REQUESTS_PER_MINUTE: "60000"
+  # 임시: DB 코어 수와 풀 크기 중 무엇이 채팅 부하 테스트 결과를 바꿨는지 나누려고 Hikari 기본값 10으로 측정한다.
+  # 측정이 끝나면 이 줄을 지워 공통 values.yaml의 5로 되돌린다. PR 2개 × 10 + Job·exporter 3 = 23 < preview DB max_connections 40.
+  HIKARI_MAX_POOL_SIZE: "10"
   # 문서 경로는 Preview 공용 Basic Auth를 적용한 별도 Ingress에서 제공한다.
   OPENAPI_ENABLE: "true"
   SPRING_APPLICATION_NAME: preview-umc-product-bootstrap-required

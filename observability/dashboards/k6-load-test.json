@@ -973,7 +973,7 @@
       "id": 16,
       "type": "timeseries",
       "title": "Hikari 커넥션 풀",
-      "description": "pending>0 지속 = 풀 고갈. DB 병목의 앱쪽 첫 증상 — ③·⑤와 같이 본다.",
+      "description": "pending>0 지속 = 풀 고갈. DB 병목의 앱쪽 첫 증상 — ③·⑤와 같이 본다. active·pending은 30초마다 찍는 순간값이라 짧은 사용은 아래 '초당 커넥션 획득 수'·'평균 동시 점유'로 본다.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -1067,7 +1067,7 @@
       "id": 17,
       "type": "timeseries",
       "title": "Hikari acquire 대기시간",
-      "description": "커넥션 얻기까지 대기한 시간 — pending 의 '고통 크기'. 수 ms 이상이면 풀 병목 진행 중.",
+      "description": "커넥션 얻기까지 대기한 시간 — pending 의 '고통 크기'. 수 ms 이상이면 풀 병목 진행 중. p95는 앱이 hikaricp.connections 히스토그램 버킷을 내보낼 때만 그려진다.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -1193,6 +1193,156 @@
       ]
     },
     {
+      "id": 70,
+      "type": "timeseries",
+      "title": "Hikari 초당 커넥션 획득 수",
+      "description": "초당 getConnection 횟수(acquire 타이머 count의 증가율). active는 30초마다 찍는 순간값이라 짧게 쓰고 돌려준 커넥션이 0으로 보인다. 이 선은 그 사이에 커넥션을 몇 번 가져갔는지 보여 준다.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 42,
+        "w": 12,
+        "h": 7
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ops",
+          "decimals": 1,
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 10,
+            "showPoints": "never"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "showLegend": true,
+          "displayMode": "list",
+          "placement": "bottom",
+          "calcs": [
+            "mean",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum(rate(hikaricp_connections_acquire_milliseconds_count{application=\"$service\", application=~\"dev-umc-product|preview-umc-product-pr[0-9]+\"}[$__rate_interval]))",
+          "legendFormat": "획득/s"
+        }
+      ]
+    },
+    {
+      "id": 71,
+      "type": "timeseries",
+      "title": "Hikari 평균 동시 점유 커넥션 (usage 기준)",
+      "description": "구간 동안 평균 몇 개의 커넥션이 동시에 빌려져 있었는지. 초당 커넥션 사용 시간 합(usage 타이머 sum, ms)을 1000으로 나눈 값으로, 순간값 active와 달리 짧은 사용도 모두 더한다. max 선에 가까울수록 풀이 병목이다.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 42,
+        "w": 12,
+        "h": 7
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "decimals": 2,
+          "min": 0,
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 10,
+            "showPoints": "never"
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "max"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#F2495C"
+                }
+              },
+              {
+                "id": "custom.lineStyle",
+                "value": {
+                  "fill": "dash",
+                  "dash": [
+                    10,
+                    10
+                  ]
+                }
+              },
+              {
+                "id": "custom.fillOpacity",
+                "value": 0
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": {
+          "showLegend": true,
+          "displayMode": "list",
+          "placement": "bottom",
+          "calcs": [
+            "mean",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum(rate(hikaricp_connections_usage_milliseconds_sum{application=\"$service\", application=~\"dev-umc-product|preview-umc-product-pr[0-9]+\"}[$__rate_interval])) / 1000",
+          "legendFormat": "평균 점유"
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "max(hikaricp_connections_max{application=\"$service\", application=~\"dev-umc-product|preview-umc-product-pr[0-9]+\"})",
+          "legendFormat": "max"
+        }
+      ]
+    },
+    {
       "id": 19,
       "type": "timeseries",
       "title": "앱 CPU 사용률 (JVM이 보는 process vs host)",
@@ -1203,7 +1353,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 42,
+        "y": 49,
         "w": 8,
         "h": 7
       },
@@ -1266,7 +1416,7 @@
       },
       "gridPos": {
         "x": 8,
-        "y": 42,
+        "y": 49,
         "w": 8,
         "h": 7
       },
@@ -1326,7 +1476,7 @@
       },
       "gridPos": {
         "x": 16,
-        "y": 42,
+        "y": 49,
         "w": 8,
         "h": 7
       },
@@ -1380,7 +1530,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 49,
+        "y": 56,
         "w": 8,
         "h": 7
       },
@@ -1431,7 +1581,7 @@
       },
       "gridPos": {
         "x": 8,
-        "y": 49,
+        "y": 56,
         "w": 8,
         "h": 7
       },
@@ -1491,7 +1641,7 @@
       },
       "gridPos": {
         "x": 16,
-        "y": 49,
+        "y": 56,
         "w": 8,
         "h": 7
       },
@@ -1542,7 +1692,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 56,
+        "y": 63,
         "w": 8,
         "h": 7
       },
@@ -1595,7 +1745,7 @@
       },
       "gridPos": {
         "x": 8,
-        "y": 56,
+        "y": 63,
         "w": 8,
         "h": 7
       },
@@ -1730,7 +1880,7 @@
       ],
       "gridPos": {
         "x": 16,
-        "y": 56,
+        "y": 63,
         "w": 8,
         "h": 7
       }
@@ -1746,7 +1896,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 63,
+        "y": 70,
         "w": 8,
         "h": 7
       },
@@ -1838,7 +1988,7 @@
       },
       "gridPos": {
         "x": 8,
-        "y": 63,
+        "y": 70,
         "w": 8,
         "h": 7
       },
@@ -1899,7 +2049,7 @@
       },
       "gridPos": {
         "x": 16,
-        "y": 63,
+        "y": 70,
         "w": 8,
         "h": 7
       },
@@ -1959,7 +2109,7 @@
       "collapsed": true,
       "gridPos": {
         "x": 0,
-        "y": 70,
+        "y": 77,
         "w": 24,
         "h": 1
       },
@@ -1975,7 +2125,7 @@
           },
           "gridPos": {
             "x": 0,
-            "y": 71,
+            "y": 78,
             "w": 8,
             "h": 7
           },
@@ -2044,7 +2194,7 @@
           },
           "gridPos": {
             "x": 8,
-            "y": 71,
+            "y": 78,
             "w": 8,
             "h": 7
           },
@@ -2120,7 +2270,7 @@
           },
           "gridPos": {
             "x": 16,
-            "y": 71,
+            "y": 78,
             "w": 8,
             "h": 7
           },
@@ -2215,7 +2365,7 @@
           },
           "gridPos": {
             "x": 0,
-            "y": 78,
+            "y": 85,
             "w": 8,
             "h": 7
           },
@@ -2266,7 +2416,7 @@
           },
           "gridPos": {
             "x": 8,
-            "y": 78,
+            "y": 85,
             "w": 8,
             "h": 7
           },
@@ -2317,7 +2467,7 @@
           },
           "gridPos": {
             "x": 16,
-            "y": 78,
+            "y": 85,
             "w": 8,
             "h": 7
           },
@@ -2391,7 +2541,7 @@
       "collapsed": false,
       "gridPos": {
         "x": 0,
-        "y": 85,
+        "y": 92,
         "w": 24,
         "h": 1
       }
@@ -2447,7 +2597,7 @@
       ],
       "gridPos": {
         "x": 0,
-        "y": 86,
+        "y": 93,
         "w": 12,
         "h": 7
       }
@@ -2509,7 +2659,7 @@
       ],
       "gridPos": {
         "x": 12,
-        "y": 86,
+        "y": 93,
         "w": 6,
         "h": 7
       }
@@ -2569,7 +2719,7 @@
       ],
       "gridPos": {
         "x": 18,
-        "y": 86,
+        "y": 93,
         "w": 6,
         "h": 7
       }
@@ -2622,7 +2772,7 @@
       ],
       "gridPos": {
         "x": 0,
-        "y": 93,
+        "y": 100,
         "w": 8,
         "h": 6
       }
@@ -2675,7 +2825,7 @@
       ],
       "gridPos": {
         "x": 8,
-        "y": 93,
+        "y": 100,
         "w": 8,
         "h": 6
       }
@@ -2728,7 +2878,7 @@
       ],
       "gridPos": {
         "x": 16,
-        "y": 93,
+        "y": 100,
         "w": 8,
         "h": 6
       }
@@ -2744,7 +2894,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 99,
+        "y": 106,
         "w": 8,
         "h": 6
       },
@@ -2797,7 +2947,7 @@
       },
       "gridPos": {
         "x": 8,
-        "y": 99,
+        "y": 106,
         "w": 8,
         "h": 6
       },
@@ -2851,7 +3001,7 @@
       },
       "gridPos": {
         "x": 16,
-        "y": 99,
+        "y": 106,
         "w": 8,
         "h": 6
       },
@@ -2943,7 +3093,7 @@
       "collapsed": true,
       "gridPos": {
         "x": 0,
-        "y": 105,
+        "y": 112,
         "w": 24,
         "h": 1
       },
@@ -2959,7 +3109,7 @@
           },
           "gridPos": {
             "x": 0,
-            "y": 106,
+            "y": 113,
             "w": 6,
             "h": 6
           },
@@ -3053,7 +3203,7 @@
           },
           "gridPos": {
             "x": 6,
-            "y": 106,
+            "y": 113,
             "w": 6,
             "h": 6
           },
@@ -3132,7 +3282,7 @@
           },
           "gridPos": {
             "x": 12,
-            "y": 106,
+            "y": 113,
             "w": 6,
             "h": 6
           },
@@ -3194,7 +3344,7 @@
           },
           "gridPos": {
             "x": 18,
-            "y": 106,
+            "y": 113,
             "w": 6,
             "h": 6
           },
@@ -3261,7 +3411,7 @@
           },
           "gridPos": {
             "x": 0,
-            "y": 112,
+            "y": 119,
             "w": 6,
             "h": 6
           },
@@ -3315,7 +3465,7 @@
           },
           "gridPos": {
             "x": 6,
-            "y": 112,
+            "y": 119,
             "w": 6,
             "h": 6
           },
@@ -3411,7 +3561,7 @@
           ],
           "gridPos": {
             "x": 12,
-            "y": 112,
+            "y": 119,
             "w": 6,
             "h": 6
           }
@@ -3463,7 +3613,7 @@
           ],
           "gridPos": {
             "x": 18,
-            "y": 112,
+            "y": 119,
             "w": 6,
             "h": 6
           }
