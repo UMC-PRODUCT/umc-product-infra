@@ -1889,7 +1889,7 @@
       "id": 67,
       "type": "timeseries",
       "title": "채팅 스레드풀 — 활성 스레드",
-      "description": "풀별로 일하는 스레드 수(실선)와 최대 스레드 수(점선). 순간값 표본이라 표본 간격 사이의 짧은 포화는 놓칠 수 있다.",
+      "description": "풀별로 일하는 스레드 수(실선)와 최대 스레드 수(점선). 순간값 표본이라 표본 간격 사이의 짧은 포화는 놓칠 수 있다. 30초 순간값이라 짧은 작업은 0으로 보인다. 아래 '초당 처리 작업 수'·'평균 바쁜 스레드'로 본다.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -2103,13 +2103,163 @@
       ]
     },
     {
+      "id": 72,
+      "type": "timeseries",
+      "title": "채팅 스레드풀 — 초당 처리 작업 수",
+      "description": "스레드풀이 초당 끝낸 작업 수(completed 카운터 증가율). 활성 스레드는 30초 순간값이라 짧은 작업이 0으로 보인다. 이 선은 그 사이에 처리한 작업을 모두 센다.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 77,
+        "w": 12,
+        "h": 7
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ops",
+          "decimals": 1,
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 10,
+            "showPoints": "never"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "showLegend": true,
+          "displayMode": "list",
+          "placement": "bottom",
+          "calcs": [
+            "mean",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum by (name) (rate(executor_completed_tasks_total{application=\"$service\", application=~\"dev-umc-product|preview-umc-product-pr[0-9]+\", name=~\"$chat_executor\"}[$__rate_interval]))",
+          "legendFormat": "{{name}}"
+        }
+      ]
+    },
+    {
+      "id": 73,
+      "type": "timeseries",
+      "title": "채팅 실시간 전송 — 평균 바쁜 스레드 (실행 시간 기준)",
+      "description": "communityChatRealtimeExecutor에서 구간 동안 평균 몇 개 스레드가 작업 중이었는지. 초당 작업 실행 시간 합(ms)을 1000으로 나눈 값이라 짧은 작업도 모두 더한다. max 선에 붙으면 스레드가 모자라 큐에서 기다린다.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 77,
+        "w": 12,
+        "h": 7
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "decimals": 2,
+          "min": 0,
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 10,
+            "showPoints": "never"
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "max"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#F2495C"
+                }
+              },
+              {
+                "id": "custom.lineStyle",
+                "value": {
+                  "fill": "dash",
+                  "dash": [
+                    10,
+                    10
+                  ]
+                }
+              },
+              {
+                "id": "custom.fillOpacity",
+                "value": 0
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": {
+          "showLegend": true,
+          "displayMode": "list",
+          "placement": "bottom",
+          "calcs": [
+            "mean",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum(rate(community_chat_realtime_execution_milliseconds_sum{application=\"$service\", application=~\"dev-umc-product|preview-umc-product-pr[0-9]+\"}[$__rate_interval])) / 1000",
+          "legendFormat": "평균 바쁜 스레드"
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "max(executor_pool_max_threads{application=\"$service\", application=~\"dev-umc-product|preview-umc-product-pr[0-9]+\", name=\"communityChatRealtimeExecutor\"})",
+          "legendFormat": "max"
+        }
+      ]
+    },
+    {
       "id": 22,
       "type": "row",
       "title": "③ DB 내부 (postgres-exporter) — preview에서 PR service를 골랐을 때 그 PR DB만 채워진다",
       "collapsed": true,
       "gridPos": {
         "x": 0,
-        "y": 77,
+        "y": 84,
         "w": 24,
         "h": 1
       },
@@ -2125,7 +2275,7 @@
           },
           "gridPos": {
             "x": 0,
-            "y": 78,
+            "y": 85,
             "w": 8,
             "h": 7
           },
@@ -2194,7 +2344,7 @@
           },
           "gridPos": {
             "x": 8,
-            "y": 78,
+            "y": 85,
             "w": 8,
             "h": 7
           },
@@ -2270,7 +2420,7 @@
           },
           "gridPos": {
             "x": 16,
-            "y": 78,
+            "y": 85,
             "w": 8,
             "h": 7
           },
@@ -2365,7 +2515,7 @@
           },
           "gridPos": {
             "x": 0,
-            "y": 85,
+            "y": 92,
             "w": 8,
             "h": 7
           },
@@ -2416,7 +2566,7 @@
           },
           "gridPos": {
             "x": 8,
-            "y": 85,
+            "y": 92,
             "w": 8,
             "h": 7
           },
@@ -2467,7 +2617,7 @@
           },
           "gridPos": {
             "x": 16,
-            "y": 85,
+            "y": 92,
             "w": 8,
             "h": 7
           },
@@ -2541,7 +2691,7 @@
       "collapsed": false,
       "gridPos": {
         "x": 0,
-        "y": 92,
+        "y": 99,
         "w": 24,
         "h": 1
       }
@@ -2597,7 +2747,7 @@
       ],
       "gridPos": {
         "x": 0,
-        "y": 93,
+        "y": 100,
         "w": 12,
         "h": 7
       }
@@ -2659,7 +2809,7 @@
       ],
       "gridPos": {
         "x": 12,
-        "y": 93,
+        "y": 100,
         "w": 6,
         "h": 7
       }
@@ -2719,7 +2869,7 @@
       ],
       "gridPos": {
         "x": 18,
-        "y": 93,
+        "y": 100,
         "w": 6,
         "h": 7
       }
@@ -2772,7 +2922,7 @@
       ],
       "gridPos": {
         "x": 0,
-        "y": 100,
+        "y": 107,
         "w": 8,
         "h": 6
       }
@@ -2825,7 +2975,7 @@
       ],
       "gridPos": {
         "x": 8,
-        "y": 100,
+        "y": 107,
         "w": 8,
         "h": 6
       }
@@ -2878,7 +3028,7 @@
       ],
       "gridPos": {
         "x": 16,
-        "y": 100,
+        "y": 107,
         "w": 8,
         "h": 6
       }
@@ -2894,7 +3044,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 106,
+        "y": 113,
         "w": 8,
         "h": 6
       },
@@ -2947,7 +3097,7 @@
       },
       "gridPos": {
         "x": 8,
-        "y": 106,
+        "y": 113,
         "w": 8,
         "h": 6
       },
@@ -3001,7 +3151,7 @@
       },
       "gridPos": {
         "x": 16,
-        "y": 106,
+        "y": 113,
         "w": 8,
         "h": 6
       },
@@ -3093,7 +3243,7 @@
       "collapsed": true,
       "gridPos": {
         "x": 0,
-        "y": 112,
+        "y": 119,
         "w": 24,
         "h": 1
       },
@@ -3109,7 +3259,7 @@
           },
           "gridPos": {
             "x": 0,
-            "y": 113,
+            "y": 120,
             "w": 6,
             "h": 6
           },
@@ -3203,7 +3353,7 @@
           },
           "gridPos": {
             "x": 6,
-            "y": 113,
+            "y": 120,
             "w": 6,
             "h": 6
           },
@@ -3282,7 +3432,7 @@
           },
           "gridPos": {
             "x": 12,
-            "y": 113,
+            "y": 120,
             "w": 6,
             "h": 6
           },
@@ -3344,7 +3494,7 @@
           },
           "gridPos": {
             "x": 18,
-            "y": 113,
+            "y": 120,
             "w": 6,
             "h": 6
           },
@@ -3411,7 +3561,7 @@
           },
           "gridPos": {
             "x": 0,
-            "y": 119,
+            "y": 126,
             "w": 6,
             "h": 6
           },
@@ -3465,7 +3615,7 @@
           },
           "gridPos": {
             "x": 6,
-            "y": 119,
+            "y": 126,
             "w": 6,
             "h": 6
           },
@@ -3561,7 +3711,7 @@
           ],
           "gridPos": {
             "x": 12,
-            "y": 119,
+            "y": 126,
             "w": 6,
             "h": 6
           }
@@ -3613,7 +3763,7 @@
           ],
           "gridPos": {
             "x": 18,
-            "y": 119,
+            "y": 126,
             "w": 6,
             "h": 6
           }
