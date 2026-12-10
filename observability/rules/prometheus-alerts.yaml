@@ -879,23 +879,24 @@ groups:
 
   - name: umc-product.database-cache
     rules:
+      # active는 앱이 30초마다 보내는 순간값이라 짧은 사용을 놓친다. 사용 시간 합으로 구한 5분 평균 동시 점유를 본다.
       - alert: DbConnectionPoolHighUsage
-        expr: sum by (application, instance, pool) (hikaricp_connections_active) / sum by (application, instance, pool) (hikaricp_connections_max) > 0.8
+        expr: sum by (application, instance, pool) (rate(hikaricp_connections_usage_milliseconds_sum[5m])) / 1000 / sum by (application, instance, pool) (hikaricp_connections_max) > 0.8
         for: 5m
         labels:
           severity: warning
         annotations:
           summary: "DB connection pool usage가 80%를 넘었어요"
-          description: "application={{ $labels.application }}, instance={{ $labels.instance }}, pool={{ $labels.pool }} 의 HikariCP active connection 비율이 5분 이상 80%를 넘었어요. 느린 query와 connection 누수를 확인해주세요."
+          description: "application={{ $labels.application }}, instance={{ $labels.instance }}, pool={{ $labels.pool }} 의 HikariCP 5분 평균 동시 점유 비율이 5분 동안 80%를 넘었어요. 느린 query와 connection 누수를 확인해주세요."
 
       - alert: DbConnectionPoolHighUsage
-        expr: sum by (application, instance, pool) (hikaricp_connections_active) / sum by (application, instance, pool) (hikaricp_connections_max) > 0.95
+        expr: sum by (application, instance, pool) (rate(hikaricp_connections_usage_milliseconds_sum[5m])) / 1000 / sum by (application, instance, pool) (hikaricp_connections_max) > 0.95
         for: 5m
         labels:
           severity: critical
         annotations:
           summary: "DB connection pool usage가 95%를 넘었어요"
-          description: "application={{ $labels.application }}, instance={{ $labels.instance }}, pool={{ $labels.pool }} 의 HikariCP active connection 비율이 5분 이상 95%를 넘었어요. 느린 query와 connection 누수를 먼저 확인해주세요."
+          description: "application={{ $labels.application }}, instance={{ $labels.instance }}, pool={{ $labels.pool }} 의 HikariCP 5분 평균 동시 점유 비율이 5분 동안 95%를 넘었어요. 느린 query와 connection 누수를 먼저 확인해주세요."
 
       - alert: DbConnectionPending
         expr: sum by (application, instance, pool) (hikaricp_connections_pending) > 0
