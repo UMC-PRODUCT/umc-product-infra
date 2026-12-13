@@ -7,8 +7,8 @@ deployment:
 
 # CI가 tag와 digest를 함께 갱신한다. 실제 컨테이너는 digest로 고정하고 tag는 추적 정보로 남긴다.
 image:
-  tag: "a7cca9406075"
-  digest: "sha256:aa7f427f002f601c4d384e51014d39ee258b0cc5a441d61d2d056a3e71c6711f"
+  tag: "01fdf7b6c9ee"
+  digest: "sha256:daf6d3ee90ff82e5f8adfa37bbc7ce68271875e70245f3a5758379fa880a617b"
 
 # 자원 부족 시 운영 앱을 dev·Preview보다 우선하도록 플랫폼 PriorityClass를 참조한다.
 priorityClassName: app-important
