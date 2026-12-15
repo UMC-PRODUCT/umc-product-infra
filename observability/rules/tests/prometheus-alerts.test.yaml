@@ -432,6 +432,57 @@ tests:
               summary: "OTel Collector log export를 확인해주세요"
               description: "OTel Collector가 log record export에 실패하고 있어요. exporter=otlphttp/loki, instance=10.0.0.2:8888 의 downstream endpoint와 인증 정보를 확인해주세요."
 
+  - interval: 30s
+    input_series:
+      # 5분에 조회 취소 2건·1건, 11분에 range 오류 5건. instant는 5건이 늘어도 오류율이 1% 미만이다.
+      - series: 'loki_request_duration_seconds_count{job="loki", instance="loki:3100", route="loki_api_v1_query_range", status_code="500"}'
+        values: '0x9 2x11 7x12'
+      - series: 'loki_request_duration_seconds_count{job="loki", instance="loki:3100", route="loki_api_v1_query", status_code="500"}'
+        values: '0x9 1x11 6x12'
+      - series: 'loki_request_duration_seconds_count{job="loki", instance="loki:3100", route="loki_api_v1_query", status_code="200"}'
+        values: '0+200x34'
+    alert_rule_test:
+      - eval_time: 8m
+        alertname: LokiRequestErrors
+        exp_alerts: []
+      - eval_time: 8m
+        alertname: LokiQueryErrors
+        exp_alerts: []
+      - eval_time: 13m30s
+        alertname: LokiQueryErrors
+        exp_alerts: []
+      - eval_time: 14m
+        alertname: LokiQueryErrors
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              job: loki
+              instance: loki:3100
+              route: loki_api_v1_query_range
+            exp_annotations:
+              summary: "Loki 조회 오류가 반복되고 있어요"
+              description: "job=loki, instance=loki:3100, route=loki_api_v1_query_range 의 최근 5분간 5xx가 5건 이상이고 오류율이 1% 이상이에요. Grafana 조회 취소와 Loki 쿼리 지연을 확인해주세요."
+      - eval_time: 16m
+        alertname: LokiQueryErrors
+        exp_alerts: []
+
+  - interval: 30s
+    input_series:
+      # 로그 수집 경로는 5xx 한 건도 기존처럼 감지한다.
+      - series: 'loki_request_duration_seconds_count{job="loki", instance="loki:3100", route="otlp_v1_logs", status_code="503"}'
+        values: '0x9 1x8'
+    alert_rule_test:
+      - eval_time: 8m
+        alertname: LokiRequestErrors
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              job: loki
+              instance: loki:3100
+            exp_annotations:
+              summary: "Loki 5xx response를 확인해주세요"
+              description: "job=loki, instance=loki:3100 의 Loki가 5xx response를 반환하고 있어요. Loki log와 storage 상태를 확인해주세요."
+
   - interval: 1m
     input_series:
       # 운영 앱은 Degraded가 이어지는 중 10분에 operation label이 바뀌고, dev 앱은 Missing,

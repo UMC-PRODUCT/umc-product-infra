@@ -1049,14 +1049,31 @@ groups:
           summary: "OTel Collector trace export를 확인해주세요"
           description: "OTel Collector가 span export에 실패하고 있어요. exporter={{ $labels.exporter }}, instance={{ $labels.instance }} 의 downstream endpoint와 인증 정보를 확인해주세요."
 
+      # Grafana에서 취소한 조회도 Loki가 500으로 기록할 수 있다. 두 조회 경로만 별도로 평가한다.
       - alert: LokiRequestErrors
-        expr: sum by (job, instance) (rate(loki_request_duration_seconds_count{status_code=~"5.."}[5m])) > 0
+        expr: sum by (job, instance) (rate(loki_request_duration_seconds_count{route!~"loki_api_v1_query(_range)?",status_code=~"5.."}[5m])) > 0
         for: 3m
         labels:
           severity: warning
         annotations:
           summary: "Loki 5xx response를 확인해주세요"
           description: "job={{ $labels.job }}, instance={{ $labels.instance }} 의 Loki가 5xx response를 반환하고 있어요. Loki log와 storage 상태를 확인해주세요."
+
+      - alert: LokiQueryErrors
+        expr: |
+          sum by (job, instance, route) (increase(loki_request_duration_seconds_count{route=~"loki_api_v1_query(_range)?",status_code=~"5.."}[5m])) >= 5
+          and
+          (
+            sum by (job, instance, route) (rate(loki_request_duration_seconds_count{route=~"loki_api_v1_query(_range)?",status_code=~"5.."}[5m]))
+            /
+            sum by (job, instance, route) (rate(loki_request_duration_seconds_count{route=~"loki_api_v1_query(_range)?"}[5m]))
+          ) >= 0.01
+        for: 3m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Loki 조회 오류가 반복되고 있어요"
+          description: "job={{ $labels.job }}, instance={{ $labels.instance }}, route={{ $labels.route }} 의 최근 5분간 5xx가 5건 이상이고 오류율이 1% 이상이에요. Grafana 조회 취소와 Loki 쿼리 지연을 확인해주세요."
 
       - alert: LokiDiscardedSamples
         expr: sum by (job, instance) (rate(loki_discarded_samples_total[5m])) > 0
