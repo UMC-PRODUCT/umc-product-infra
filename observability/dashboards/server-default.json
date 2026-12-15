@@ -3766,7 +3766,7 @@
       "otel"
     ],
     "timeSettings": {
-      "autoRefresh": "30s",
+      "autoRefresh": "5m",
       "autoRefreshIntervals": [
         "5s",
         "10s",
