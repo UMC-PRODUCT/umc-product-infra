@@ -1,0 +1,8 @@
+{
+  "release": {
+    "prNumber": "1701",
+    "headSha": "bb46a753e39e085ef83dcaf0ce457a0785140627",
+    "imageTag": "bb46a753e39e",
+    "imageDigest": "sha256:47c3c273814ed01f34ef9b517b571fe393e5a9b1fc11a0bfca3bea173c885bd0"
+  }
+}
