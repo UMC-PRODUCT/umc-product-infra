@@ -60,6 +60,7 @@ Git에 복구할 이미지를 반영하는 작업과 DB 복원은 따로 판단�
   DB가 먼저 생성되지 않는지 검증한다.
 - 라벨 제거·PR 종료 때 backend `preview-release-cleanup.yml`이 `argocd/preview-releases/pr-<번호>.json`을
   지우는지 확인한다. 남아 있으면 라벨을 다시 붙일 때 검사 없이 이전 이미지로 생성된다.
+  `develop`과 충돌했거나 base를 바꾼 PR의 기록은 같은 workflow가 backend `develop` 머지 때와 30분마다 지운다.
   fork PR은 라벨이 붙더라도 trusted CI가 이미지 발행을 거부하는지 확인한다.
 
 ### dev 데이터 복원
