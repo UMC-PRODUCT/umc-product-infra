@@ -332,22 +332,16 @@ spec:
                       - name: name
                         matchType: "=~"
                         value: umc-product-preview-[0-9]+
-                  # preview의 다음 세 쿼터는 hard limit을 상시 사용량에 맞춰 고정해 설계상 항상 100%라 이 알림은 상시 거짓양성이다.
-                  # count/certificates.cert-manager.io 2/2는 공유 wildcard와 Mailpit loopback Certificate,
-                  # count/persistentvolumeclaims 1/1과 requests.storage 5Gi/5Gi는 공용 PostgreSQL data PVC다.
-                  # 그 이상의 생성 요청은 쿼터가 거부하고 Argo CD sync 오류나 namespace 이벤트로 드러나므로 Discord로 따로 감시하지 않는다.
-                  # CPU·메모리·Service 등 다른 resource의 KubeQuotaFullyUsed와 KubeQuotaExceeded는 그대로 보낸다.
+                  # preview 쿼터는 동시 상한인 PR 2개에 맞춘 값이라, 두 자리가 차기만 해도 100%와 90% 알림이 온다.
+                  # 두 알림은 자리가 찼다는 뜻일 뿐 생성이 거부됐다는 뜻은 아니다. Certificate·PVC 쿼터는 PR이 없어도 100%다.
                   - receiver: "null"
                     matchers:
                       - name: alertname
-                        matchType: "="
-                        value: KubeQuotaFullyUsed
+                        matchType: "=~"
+                        value: KubeQuotaFullyUsed|KubeQuotaAlmostFull
                       - name: namespace
                         matchType: "="
                         value: preview
-                      - name: resource
-                        matchType: "=~"
-                        value: 'count/certificates\.cert-manager\.io|count/persistentvolumeclaims|requests\.storage'
                   - receiver: "null"
                     matchers:
                       - name: alertname
