@@ -81,35 +81,8 @@
       missing or not deployed. Install the server with playbooks/bootstrap.yml,
       or inspect `helm history` before retrying.
 
-# values의 webhook 참조가 풀리지 않으면 Argo CD는 공개 저장소에 있는 참조 문자열 자체를 서명 키로 쓴다.
-# Argo CD가 읽는 label로 찾고 이름만 출력한다.
-- name: Read whether the webhook signing Secret exists
-  ansible.builtin.command:
-    argv:
-      - /usr/local/bin/k3s
-      - kubectl
-      - get
-      - secret
-      - --namespace
-      - "{{ argocd_namespace }}"
-      - --selector
-      - app.kubernetes.io/part-of=argocd
-      - --field-selector
-      - metadata.name=github-webhook
-      - --output
-      - name
-  register: argocd_webhook_secret
-  changed_when: false
-  check_mode: false
-
-- name: Refuse values that reference a missing webhook Secret
-  ansible.builtin.assert:
-    that:
-      - argocd_webhook_secret.stdout == 'secret/github-webhook'
-    fail_msg: >-
-      Secret {{ argocd_namespace }}/github-webhook is missing or lacks the
-      app.kubernetes.io/part-of=argocd label. Store the AWS source and wait for
-      ExternalSecret github-webhook to become Ready before changing Argo CD.
+- name: Check the webhook signing Secret
+  ansible.builtin.import_tasks: webhook_secret_preflight.yml
 
 # kubernetes.core.helm은 서버의 values 사본이 아니라 이 live values와 Git values가 다를 때 upgrade한다.
 - name: Read the live Argo CD Helm values

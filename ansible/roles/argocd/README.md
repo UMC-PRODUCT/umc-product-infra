@@ -43,6 +43,7 @@ URL, checksum, 다운로드 경로와 Git manifest 경로는 `defaults/main.yml`
 | `tasks/main.yml` | Helm 설치와 Argo CD core/bootstrap 정책 적용 |
 | `tasks/root_app.yml` | root Application 적용과 최종 수렴 확인 |
 | `tasks/installed_preflight.yml` | `argocd.yml` 전용 bootstrap 완료·kubeconfig·K3s 버전·release·webhook Secret 확인과 live values 차이 미리보기 |
+| `tasks/webhook_secret_preflight.yml` | webhook 서명 Secret 확인. `installed_preflight.yml`과 `main.yml`의 upgrade 직전에 실행 |
 | `files/argo-cd-values.yaml` | 검토된 Helm values와 자원 제한 |
 
 ## 주의사항

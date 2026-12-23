@@ -102,8 +102,16 @@ class ArgocdPlaybookScopeTests(unittest.TestCase):
                 self.assertIs(task["changed_when"], False)
 
 
+def role_tasks(name: str) -> list[dict[str, object]]:
+    found: list[dict[str, object]] = []
+    for task in walk_tasks(load_yaml(ARGOCD_ROLE / "tasks" / name)):
+        imported = task.get("ansible.builtin.import_tasks")
+        found.extend(role_tasks(imported) if imported else [task])
+    return found
+
+
 def installed_preflight() -> list[dict[str, object]]:
-    return walk_tasks(load_yaml(ARGOCD_ROLE / "tasks" / "installed_preflight.yml"))
+    return role_tasks("installed_preflight.yml")
 
 
 def task_named(tasks: list[dict[str, object]], name: str) -> dict[str, object]:
@@ -142,8 +150,19 @@ class ArgocdInstalledPreflightTests(unittest.TestCase):
         argv = read["ansible.builtin.command"]["argv"]
         self.assertEqual(argv[argv.index("--output") + 1:], ["name"])
 
+    def test_every_upgrade_checks_the_webhook_secret_first(self) -> None:
+        for tasks_file, next_task in (
+            ("installed_preflight.yml", "Read the live Argo CD Helm values"),
+            ("main.yml", "Reconcile the pinned Argo CD Helm release"),
+        ):
+            with self.subTest(tasks_file=tasks_file):
+                names = [task["name"] for task in role_tasks(tasks_file)]
+                self.assertEqual(
+                    names[names.index(next_task) - 1], "Refuse values that reference a missing webhook Secret"
+                )
+
     def test_live_diff_reads_what_the_helm_task_compares(self) -> None:
-        main = walk_tasks(load_yaml(ARGOCD_ROLE / "tasks" / "main.yml"))
+        main = role_tasks("main.yml")
         copy = task_named(main, "Copy the reviewed Argo CD values")["ansible.builtin.copy"]
         helm = task_named(main, "Reconcile the pinned Argo CD Helm release")["kubernetes.core.helm"]
         tasks = installed_preflight()

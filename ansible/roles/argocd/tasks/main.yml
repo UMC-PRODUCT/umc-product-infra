@@ -181,6 +181,29 @@
       The downloaded chart metadata does not match argo-cd
       {{ argocd_helm_chart_version }} / Argo CD {{ argocd_version }}.
 
+- name: Read the existing Argo CD Helm release
+  ansible.builtin.command:
+    argv:
+      - "{{ argocd_helm_binary_path }}"
+      - list
+      - --all
+      - --kubeconfig
+      - "{{ k3s_kubeconfig_path }}"
+      - --namespace
+      - "{{ argocd_namespace }}"
+      - --filter
+      - "^{{ argocd_helm_release_name }}$"
+      - --output
+      - json
+  register: argocd_existing_release
+  changed_when: false
+
+# bootstrap.yml을 운영 서버에 다시 실행하면 installed_preflight.yml을 거치지 않으므로 여기서도 확인한다.
+# 새 서버에는 이 Secret을 만드는 ESO가 아직 없어서 release가 있을 때만 확인한다.
+- name: Check the webhook signing Secret before upgrading
+  ansible.builtin.import_tasks: webhook_secret_preflight.yml
+  when: argocd_existing_release.stdout | from_json | length > 0
+
 # 대상 서버에 저장한 chart archive와 values로 설치·갱신해 repo index 변경의 영향을 막는다.
 # Helm이 준비 상태를 기다리고 실패 시 atomic 옵션의 설치 취소·업그레이드 롤백을 수행한다.
 - name: Reconcile the pinned Argo CD Helm release

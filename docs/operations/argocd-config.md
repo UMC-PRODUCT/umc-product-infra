@@ -91,7 +91,9 @@ Helm values는 `argocd-secret`에 `$github-webhook:secret` 참조만 쓴다. 같
 
 적용 순서를 지킨다. 값이 비면 Argo CD는 서명을 검사하지 않고, Secret이 없으면 참조 문자열 자체를 서명 키로 쓴다.
 
-1. 이 변경을 머지하기 전에 값을 만들어 `.env.prod`에 넣는다. 화면과 셸 기록에 값이 남지 않는다.
+1·2번은 머지 전에 한다. `main`의 템플릿과 스크립트는 새 값을 모르므로 PR 브랜치의 파일을 쓴다.
+
+1. 값을 만들어 `.env.prod`에 넣는다. 화면과 셸 기록에 값이 남지 않는다.
 
    ```bash
    printf '\nARGOCD_GITHUB_WEBHOOK_SECRET=%s\n' "$(openssl rand -hex 32)" >> .env.prod
@@ -134,7 +136,7 @@ Helm values는 `argocd-secret`에 `$github-webhook:secret` 참조만 쓴다. 같
    ```
 
 되돌릴 때는 GitHub webhook의 Active만 끈다. 주기 확인으로 돌아가며 Argo CD를 다시 적용할 필요가 없다.
-서명 Secret과 values는 남긴다. 지우면 공개 경로가 서명 없는 요청을 받는다.
+서명 Secret과 values는 남긴다. 꼭 지워야 하면 values의 참조를 먼저 빼고 `argocd.yml`을 적용한 뒤 ExternalSecret을 지운다.
 
 값을 바꿀 때는 `.env.prod`와 AWS source를 갱신하고 ExternalSecret을
 [force-sync](secrets.md#동기화-확인)한 뒤 GitHub의 Secret을 같은 값으로 바꾼다. argocd-server가 새 값을 감지해
