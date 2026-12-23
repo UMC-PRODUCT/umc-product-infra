@@ -364,6 +364,17 @@ externalSecrets:
     remoteKey: preview-github-token
     data:
       token: token
+  # GitHub push webhook 서명 값이다. argocd-secret에는 참조만 두고 Argo CD가 이 Secret에서 값을 읽는다.
+  - name: github-webhook
+    namespace: argocd
+    store: aws-secretsmanager
+    targetName: github-webhook
+    # Argo CD는 이 label이 있는 Secret만 참조 대상으로 읽는다.
+    targetLabels:
+      app.kubernetes.io/part-of: argocd
+    remoteKey: github-webhook
+    data:
+      secret: secret
   # 인증서 발급과 DNS 동기화는 서로 다른 최소 권한 Route 53 자격증명으로 격리한다.
   - name: route53-credentials
     namespace: cert-manager

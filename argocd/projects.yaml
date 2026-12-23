@@ -94,7 +94,7 @@ spec:
       kind: Namespace
     - group: scheduling.k8s.io
       kind: PriorityClass
-  # Secret·ConfigMap·RBAC은 열지 않는다. argocd namespace에는 Preview용 SecretStore·ExternalSecret만 둔다.
+  # Secret·ConfigMap·RBAC은 열지 않는다. argocd namespace에는 Preview token·webhook용 SecretStore·ExternalSecret만 둔다.
   # default는 cluster Application의 destination이라 남기며, 그 안에 만들 리소스는 없다.
   namespaceResourceWhitelist:
     - group: ""

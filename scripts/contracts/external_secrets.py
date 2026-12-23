@@ -25,7 +25,7 @@ def validate_secrets(path: Path) -> None:
     stores = [item for item in resources if item.get("kind") == "SecretStore"]
     external_secrets = [item for item in resources if item.get("kind") == "ExternalSecret"]
     require(len(stores) == 9, f"SecretStore count is {len(stores)}, expected 9")
-    require(len(external_secrets) == 40, f"ExternalSecret count is {len(external_secrets)}, expected 40")
+    require(len(external_secrets) == 41, f"ExternalSecret count is {len(external_secrets)}, expected 41")
 
     expected_names = {
         "app": set(NONPREVIEW_REQUIRED_SECRETS + ["docs-basic-auth"]),
@@ -44,7 +44,7 @@ def validate_secrets(path: Path) -> None:
             + ["postgres-preview-secrets", "postgres-exporter", "docs-basic-auth", "dev-db-dump"]
         ),
         "monitoring": {"grafana-admin", "alertmanager-discord"},
-        "argocd": {"preview-github-token"},
+        "argocd": {"preview-github-token", "github-webhook"},
         "cert-manager": {"route53-credentials"},
         "external-dns": {"route53-credentials"},
     }
@@ -57,6 +57,18 @@ def validate_secrets(path: Path) -> None:
         require(target["creationPolicy"] == "Owner", "ExternalSecret creationPolicy")
         require(target["deletionPolicy"] == "Retain", "ExternalSecret deletionPolicy")
     require(actual_names == expected_names, f"ExternalSecret namespace contract: {actual_names}")
+
+    # Argo CD는 이 label이 있는 Secret만 설정 참조로 읽는다. 없으면 webhook 참조가 풀리지 않고,
+    # 다른 Secret에 붙으면 그 값까지 Argo CD 설정에 들어간다.
+    argocd_settings = {
+        (item["metadata"]["namespace"], item["spec"]["target"]["name"])
+        for item in external_secrets
+        if item["spec"]["target"]["template"]["metadata"]["labels"].get("app.kubernetes.io/part-of") == "argocd"
+    }
+    require(
+        argocd_settings == {("argocd", "github-webhook")},
+        f"only the webhook Secret may be readable as an Argo CD setting: {argocd_settings}",
+    )
 
     expected_app_properties = {
         "app-jwt": {
@@ -127,7 +139,7 @@ def validate_secrets(path: Path) -> None:
     )
     iam_sources = set(re.findall(r"secret:(/umc-product/[^\"\n]+)-\?{6}", iam_text))
     require(sources == iam_sources, f"Secrets Manager/IAM paths differ: {sources ^ iam_sources}")
-    require(len(sources) == 38, f"Secrets Manager source count is {len(sources)}, expected 38")
+    require(len(sources) == 39, f"Secrets Manager source count is {len(sources)}, expected 39")
     iam_template = yaml.load(iam_text, Loader=CloudFormationLoader)
     dev_resources = iam_template["Resources"]["DevRole"]["Properties"]["Policies"][0][
         "PolicyDocument"
@@ -153,8 +165,8 @@ def validate_secrets(path: Path) -> None:
         "secret uploader paths/properties must match rendered ExternalSecrets",
     )
     require(
-        len(SECRET_SPECS) == len(uploader_properties) == 38,
-        "secret uploader must contain 38 unique sources",
+        len(SECRET_SPECS) == len(uploader_properties) == 39,
+        "secret uploader must contain 39 unique sources",
     )
     renamed_properties = {
         "/umc-product/prod/backup-s3": {
@@ -173,6 +185,9 @@ def validate_secrets(path: Path) -> None:
         },
         "/umc-product/platform/argocd/preview-github-token": {
             "token": "PREVIEW_GITHUB_TOKEN",
+        },
+        "/umc-product/platform/argocd/github-webhook": {
+            "secret": "ARGOCD_GITHUB_WEBHOOK_SECRET",
         },
         "/umc-product/platform/cert-manager/route53-credentials": {
             "access-key-id": "CERT_MANAGER_ROUTE53_ACCESS_KEY_ID",

@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import base64
 import hashlib
 import os
 import re
@@ -50,6 +51,16 @@ EXPECTED_HEALTH_KEYS = {
         "cert-manager.io_ClusterIssuer",
     )
 }
+WEBHOOK_SECRET_REFERENCE = "$github-webhook:secret"
+WEBHOOK_SECRET_KEYS = {
+    "webhook.github.secret",
+    "webhook.gitlab.secret",
+    "webhook.gogs.secret",
+    "webhook.bitbucket.uuid",
+    "webhook.bitbucketserver.secret",
+    "webhook.azuredevops.username",
+    "webhook.azuredevops.password",
+}
 
 
 def gitops_documents() -> list[dict]:
@@ -76,6 +87,21 @@ def validate_config_owner(config_maps: dict[str, dict], gitops: list[dict]) -> N
         if item.get("kind") == "ConfigMap" and item.get("metadata", {}).get("name") == "argocd-cm"
     ]
     require(not owners, "argocd-cm must be owned only by the Ansible Helm release, not GitOps manifests")
+
+
+# 이 release가 argocd-secret에 쓰는 key를 webhook 참조로 고정한다. 계정 비밀번호와 server.secretkey는
+# Argo CD가 runtime에 쓰므로 렌더에 들어오면 upgrade가 덮어쓴다. webhook key가 빠지면 그 형식은 서명 없이 열린다.
+def validate_webhook_secret(documents: list[dict]) -> None:
+    secret = next(
+        item for item in documents
+        if item["kind"] == "Secret" and item["metadata"]["name"] == "argocd-secret"
+    )
+    data = {key: base64.b64decode(value).decode() for key, value in (secret.get("data") or {}).items()}
+    require(
+        data == dict.fromkeys(WEBHOOK_SECRET_KEYS, WEBHOOK_SECRET_REFERENCE) and not secret.get("stringData"),
+        "argocd-secret must render only webhook keys, each referencing the github-webhook Secret; "
+        f"unexpected or missing keys: {sorted(data.keys() ^ WEBHOOK_SECRET_KEYS)}",
+    )
 
 
 # 인증서와 격리 정책이 Ingress보다 먼저 적용되고, 허용한 출발지·포트만 열리는지 검사한다.
@@ -362,6 +388,7 @@ def main(output_dir: Path) -> None:
             item for item in yaml.safe_load_all(stream) if isinstance(item, dict)
         ]
     validate_access_release(documents)
+    validate_webhook_secret(documents)
     validate_access_source()
     require(
         "argocd.example.com" not in rendered_path.read_text(encoding="utf-8"),

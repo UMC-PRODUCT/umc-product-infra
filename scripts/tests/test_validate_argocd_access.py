@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import base64
 import sys
 import unittest
 from pathlib import Path
@@ -12,8 +13,8 @@ import yaml
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from validate_argocd import (
-    ACCESS_DIR, EXPECTED_HEALTH_KEYS, PUBLIC_HOST, VALUES_PATH,
-    validate_access_manifests, validate_access_release, validate_config_owner,
+    ACCESS_DIR, EXPECTED_HEALTH_KEYS, PUBLIC_HOST, VALUES_PATH, WEBHOOK_SECRET_KEYS, WEBHOOK_SECRET_REFERENCE,
+    validate_access_manifests, validate_access_release, validate_config_owner, validate_webhook_secret,
 )
 
 
@@ -153,6 +154,49 @@ class ConfigOwnerTest(unittest.TestCase):
         gitops = [{"kind": "ConfigMap", "metadata": {"name": "argocd-cm", "namespace": "argocd"}}]
         with self.assertRaisesRegex(SystemExit, "owned only by the Ansible Helm release"):
             validate_config_owner(self.config_maps, gitops)
+
+
+# Helm이 runtime 비밀번호를 덮어쓰거나, 서명 없는 webhook 형식이 열리거나, 실제 값이 Git에 들어오면 거부한다.
+class WebhookSecretTest(unittest.TestCase):
+    def setUp(self) -> None:
+        self.secret: dict = {
+            "kind": "Secret", "metadata": {"name": "argocd-secret"},
+            "data": dict.fromkeys(WEBHOOK_SECRET_KEYS, self.encode(WEBHOOK_SECRET_REFERENCE)),
+        }
+
+    @staticmethod
+    def encode(value: str) -> str:
+        return base64.b64encode(value.encode()).decode()
+
+    def test_references_for_every_provider_are_valid(self) -> None:
+        validate_webhook_secret([self.secret])
+
+    def test_unsigned_provider_is_rejected(self) -> None:
+        for key in sorted(WEBHOOK_SECRET_KEYS):
+            with self.subTest(key=key):
+                original = self.secret["data"].pop(key)
+                with self.assertRaisesRegex(SystemExit, key):
+                    validate_webhook_secret([self.secret])
+                self.secret["data"][key] = original
+
+    def test_render_without_data_is_rejected(self) -> None:
+        del self.secret["data"]
+        with self.assertRaisesRegex(SystemExit, "webhook.github.secret"):
+            validate_webhook_secret([self.secret])
+
+    def test_runtime_keys_are_rejected(self) -> None:
+        for key in ("admin.password", "server.secretkey", "accounts.umc-viewer.password"):
+            with self.subTest(key=key):
+                self.secret["data"][key] = self.encode("value")
+                with self.assertRaisesRegex(SystemExit, key):
+                    validate_webhook_secret([self.secret])
+                del self.secret["data"][key]
+
+    def test_literal_value_is_rejected_without_printing_it(self) -> None:
+        self.secret["data"]["webhook.github.secret"] = self.encode("LITERAL_SENTINEL")
+        with self.assertRaisesRegex(SystemExit, "each referencing") as raised:
+            validate_webhook_secret([self.secret])
+        self.assertNotIn("LITERAL_SENTINEL", str(raised.exception))
 
 
 if __name__ == "__main__":

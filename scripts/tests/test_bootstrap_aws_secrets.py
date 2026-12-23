@@ -49,6 +49,7 @@ def valid_worksheets() -> dict[str, dict[str, str]]:
     values[".env.preview"]["DEV_DB_PREVIEW_DUMP_PASSWORD"] = values[".env.dev"][
         "DEV_DB_PREVIEW_DUMP_PASSWORD"
     ]
+    values[".env.prod"]["ARGOCD_GITHUB_WEBHOOK_SECRET"] = "0123456789abcdef" * 4
     values[".env.prod"]["BACKUP_AWS_REGION"] = uploader.SEOUL_REGION
     values[".env.prod"]["BACKUP_S3_EXPECTED_BUCKET_OWNER"] = "351284652562"
     values[".env.prod"]["BACKUP_S3_BUCKET"] = (
@@ -132,6 +133,16 @@ class WorksheetParserTests(unittest.TestCase):
         with self.assertRaisesRegex(uploader.BootstrapError, "public server default"):
             uploader.validate_worksheet_values(values, "351284652562")
 
+    def test_webhook_secret_that_would_disable_or_break_signatures_is_rejected(self) -> None:
+        generated = valid_worksheets()[".env.prod"]["ARGOCD_GITHUB_WEBHOOK_SECRET"]
+        for value in (" ", "$github-webhook:secret", generated[:-1], generated + " "):
+            with self.subTest(value=value):
+                values = valid_worksheets()
+                values[".env.prod"]["ARGOCD_GITHUB_WEBHOOK_SECRET"] = value
+                with self.assertRaisesRegex(uploader.BootstrapError, "openssl rand -hex 32") as raised:
+                    uploader.validate_worksheet_values(values, "351284652562")
+                self.assertNotIn(generated[:-1], str(raised.exception))
+
 
 # 원본 키의 목적지 매핑과 환경별 자격증명 분리를 검증해 다른 용도의 Secret 재사용을 막는다.
 class PayloadTests(unittest.TestCase):
@@ -149,7 +160,7 @@ class PayloadTests(unittest.TestCase):
 
         payloads = uploader.build_payloads(values)
 
-        self.assertEqual(len(payloads), 38)
+        self.assertEqual(len(payloads), 39)
         self.assertIn("APPLE_WEB_CLIENT_ID", payloads["/umc-product/prod/app-oauth"])
         self.assertEqual(
             payloads["/umc-product/prod/app-oauth"]["APPLE_WEB_CLIENT_ID"], ""

@@ -219,6 +219,17 @@ configs:
     policy.default: ""
     policy.csv: |
       g, umc-viewer, role:readonly
+  # argocd-secret에는 참조만 쓰고 값은 ESO가 만든 argocd/github-webhook Secret에서 읽는다.
+  # 값이 빈 provider 형식은 서명 없이 받아들여지므로 쓰지 않는 형식도 같은 값으로 막는다.
+  secret:
+    githubSecret: &webhookSecret "$github-webhook:secret"
+    gitlabSecret: *webhookSecret
+    gogsSecret: *webhookSecret
+    bitbucketUUID: *webhookSecret
+    bitbucketServerSecret: *webhookSecret
+    azureDevops:
+      username: *webhookSecret
+      password: *webhookSecret
   params:
     # 외부 TLS는 Traefik이 종료한다. 내부 HTTP는 argocd-access의 NetworkPolicy로 제한한다.
     server.insecure: true

@@ -238,6 +238,12 @@ SECRET_SPECS = (
         "platform",
     ),
     SecretSpec(
+        "/umc-product/platform/argocd/github-webhook",
+        ".env.prod",
+        (("secret", "ARGOCD_GITHUB_WEBHOOK_SECRET"),),
+        "platform",
+    ),
+    SecretSpec(
         "/umc-product/platform/cert-manager/route53-credentials",
         ".env.prod",
         (
@@ -429,6 +435,10 @@ def validate_worksheet_values(values: dict[str, dict[str, str]], account_id: str
 
     if values[".env.dev"]["APP_SEED_DEFAULT_PASSWORD"] == PUBLIC_SEED_DEFAULT_PASSWORD:
         raise BootstrapError(".env.dev APP_SEED_DEFAULT_PASSWORD must not be the public server default")
+
+    # Argo CD는 앞뒤 공백을 지운 값이 비면 서명을 검사하지 않고, GitHub는 입력한 그대로 서명한다.
+    if not re.fullmatch(r"[0-9a-f]{64}", values[".env.prod"]["ARGOCD_GITHUB_WEBHOOK_SECRET"]):
+        raise BootstrapError(".env.prod ARGOCD_GITHUB_WEBHOOK_SECRET must be `openssl rand -hex 32` output")
 
     docs_users = [
         values[env_file]["DOCS_BASIC_AUTH_USERS"]

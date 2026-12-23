@@ -294,6 +294,7 @@ def whitelist_drift_errors(rendered: dict[str, list[Rendered]], reviewed: dict[s
 PLATFORM_ARGOCD_OBJECTS = {
     ("SecretStore", "aws-secretsmanager", None),
     ("ExternalSecret", "preview-github-token", "preview-github-token"),
+    ("ExternalSecret", "github-webhook", "github-webhook"),
 }
 # argocd.argoproj.io/secret-type 등이 붙은 Secret은 Argo CD가 저장소·cluster 자격증명으로 읽는다.
 ARGOCD_LABEL_PREFIX = "argocd.argoproj.io/"

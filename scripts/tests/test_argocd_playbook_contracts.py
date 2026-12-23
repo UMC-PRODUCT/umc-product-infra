@@ -135,7 +135,12 @@ class ArgocdInstalledPreflightTests(unittest.TestCase):
                     self.assertEqual(argv[0], "{{ ansible_playbook_python }}")
                     continue
                 self.assertIs(task["changed_when"], False)
-                self.assertIn(argv[1:3], (["list", "--kubeconfig"], ["get", "values"], ["--version"]))
+                self.assertIn(argv[1:3], (["list", "--kubeconfig"], ["get", "values"], ["--version"], ["kubectl", "get"]))
+
+    def test_webhook_secret_check_never_prints_the_value(self) -> None:
+        read = task_named(installed_preflight(), "Read whether the webhook signing Secret exists")
+        argv = read["ansible.builtin.command"]["argv"]
+        self.assertEqual(argv[argv.index("--output") + 1:], ["name"])
 
     def test_live_diff_reads_what_the_helm_task_compares(self) -> None:
         main = walk_tasks(load_yaml(ARGOCD_ROLE / "tasks" / "main.yml"))

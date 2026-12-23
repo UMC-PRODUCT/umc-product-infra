@@ -7,7 +7,7 @@ root Application은 이 release를 관리하지 않으므로 values 변경은 Gi
 
 ## 사용할 playbook
 
-- bootstrap을 마친 서버의 core values 변경(계정·RBAC·health 규칙·controller metrics·URL)은
+- bootstrap을 마친 서버의 core values 변경(계정·RBAC·health 규칙·webhook 참조·controller metrics·URL)은
   [`argocd.yml`](../../ansible/playbooks/argocd.yml)로 반영한다. 이 playbook은 `argocd` role만 실행한다.
   SSH·UFW·K3s 설정·ESO 자격증명과 root Application을 건드리지 않고 ESO key도 요구하지 않는다.
 - 빈 서버 최초 설치, root Application 생성·단계 전환, K3s 버전 변경처럼 `argocd` role 밖의 변경은
@@ -47,7 +47,7 @@ root Application은 이 release를 관리하지 않으므로 values 변경은 Gi
    `main`에 merge한 뒤 실행한다.
 4. 미리보기 출력을 확인한다. `--check --diff --tags preflight`는 서버를 바꾸지 않는다. checkout·inventory를
    검사하고 서버에서 bootstrap 완료 여부, root 소유·`0600` kubeconfig, Git과 같은 K3s 버전, `deployed`
-   release를 확인한다. 그다음 `helm get values argocd`로 읽은 live values와 Git values의 차이, live와 Git의
+   release, webhook 서명 Secret을 확인한다. 그다음 `helm get values argocd`로 읽은 live values와 Git values의 차이, live와 Git의
    chart 버전을 출력한다. `kubernetes.core.helm`이 upgrade 여부를 정하는 비교와 같은 기준이므로 이 차이가
    의도한 변경뿐인지 확인한다.
 
@@ -78,6 +78,67 @@ root Application은 이 release를 관리하지 않으므로 values 변경은 Gi
    ```
 
    values의 health 키가 모두 보이고 `cluster`와 `root`가 `Synced`·`Healthy`면 반영이 끝난다.
+
+## GitHub push webhook
+
+infra `main`에 push가 오면 GitHub가 `https://<argo-host>/api/webhook`을 부르고, Argo CD는 이 저장소의 `main`을 보는
+Application을 바로 refresh한다. webhook이 실패해도 2~3분 주기의 확인은 그대로 돈다. Preview의 이미지 기록은
+ApplicationSet controller가 따로 읽으므로 이 webhook과 관계없이 2분 주기로 반영된다.
+
+서명 값의 원본은 AWS `/umc-product/platform/argocd/github-webhook`이다. ESO가 `argocd/github-webhook` Secret을 만들고,
+Helm values는 `argocd-secret`에 `$github-webhook:secret` 참조만 쓴다. 같은 `argocd-secret`의 계정 비밀번호와
+`server.secretkey`는 Argo CD가 쓰는 key라 Helm이 건드리지 않는다.
+
+적용 순서를 지킨다. 값이 비면 Argo CD는 서명을 검사하지 않고, Secret이 없으면 참조 문자열 자체를 서명 키로 쓴다.
+
+1. 이 변경을 머지하기 전에 값을 만들어 `.env.prod`에 넣는다. 화면과 셸 기록에 값이 남지 않는다.
+
+   ```bash
+   printf '\nARGOCD_GITHUB_WEBHOOK_SECRET=%s\n' "$(openssl rand -hex 32)" >> .env.prod
+   ```
+
+2. `cloud/aws/external-secrets-iam.yaml`을 반영해 `umc-secrets-argocd` 역할에 읽기 권한을 추가한다.
+   `bootstrap_aws_secrets.py` dry-run에서 이 source만 missing인지 확인한 뒤 `--apply`로 생성한다.
+3. 머지하고 `argocd/github-webhook` ExternalSecret이 `Ready=True`인지 확인한다.
+4. [values 변경 반영](#values-변경-반영) 순서로 `argocd.yml`을 실행한다. Secret이 없으면 사전 검사에서 멈춘다.
+   미리보기에는 `configs.secret`이 `<masked>`로 나온다.
+5. 서명 없는 요청이 거절되는지 확인한다. `400`이어야 하고 `200`이면 서명 검사가 꺼진 상태이므로 6번으로 가지 않는다.
+
+   ```bash
+   ARGO_HOST='<argo-host>'
+   curl -sS -o /dev/null -w '%{http_code}\n' -X POST -H 'Content-Type: application/json' \
+     -H 'X-GitHub-Event: ping' -d '{}' "https://${ARGO_HOST:?실제 Argo CD hostname 필요}/api/webhook"
+   ```
+
+6. infra 저장소의 Settings → Webhooks → Add webhook에 아래 값을 넣는다. 저장소 admin 권한이 필요하다.
+
+   | 항목 | 값 |
+   |---|---|
+   | Payload URL | `https://<argo-host>/api/webhook` |
+   | Content type | `application/json` (기본값인 form 형식은 Argo CD가 읽지 못한다) |
+   | Secret | `.env.prod`의 `ARGOCD_GITHUB_WEBHOOK_SECRET` |
+   | SSL verification | Enable |
+   | Which events | Just the push event |
+
+   macOS에서는 값을 출력하지 않고 클립보드로 옮긴다.
+
+   ```bash
+   sed -n 's/^ARGOCD_GITHUB_WEBHOOK_SECRET=//p' .env.prod | tr -d '\n' | pbcopy
+   ```
+
+7. webhook의 Recent Deliveries에서 `ping`이 `200`인지 본다. `400`이면 양쪽 값이 다르다. 다음 배포 커밋 뒤에는
+   `push` 전달이 `200`이고 서버 로그에 `Requested app 'dev-umc-product-server' refresh`가 남는지 확인한다.
+
+   ```bash
+   sudo -n k3s kubectl -n argocd logs deployment/argocd-server --since=10m | grep "Requested app"
+   ```
+
+되돌릴 때는 GitHub webhook의 Active만 끈다. 주기 확인으로 돌아가며 Argo CD를 다시 적용할 필요가 없다.
+서명 Secret과 values는 남긴다. 지우면 공개 경로가 서명 없는 요청을 받는다.
+
+값을 바꿀 때는 `.env.prod`와 AWS source를 갱신하고 ExternalSecret을
+[force-sync](secrets.md#동기화-확인)한 뒤 GitHub의 Secret을 같은 값으로 바꾼다. argocd-server가 새 값을 감지해
+스스로 다시 시작하므로 `argocd.yml`은 실행하지 않는다. 두 값이 다른 동안의 전달은 `400`으로 끝나고 주기 확인이 대신한다.
 
 ## 기존 클러스터 전환 (2026-11-04 완료)
 
