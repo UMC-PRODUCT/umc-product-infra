@@ -1,8 +1,8 @@
 {
   "release": {
     "prNumber": "1707",
-    "headSha": "1af062fe5e79cb49971f79376660907bea1f018a",
-    "imageTag": "1af062fe5e79",
-    "imageDigest": "sha256:8c7776331b1dd85cd2de28f23e5b33b902a80eac9c207b45ea2b0a6233d68b92"
+    "headSha": "f7412ddc46e4a7fd50c396625bfb71cbdc0a7028",
+    "imageTag": "f7412ddc46e4",
+    "imageDigest": "sha256:690a9582df430f9f25451988764aa58cab36e9994850559543c8022a47683793"
   }
 }
