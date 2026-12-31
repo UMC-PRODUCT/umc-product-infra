@@ -86,7 +86,7 @@ def build(theme: dict) -> None:
                 "Grafana HTTPS\n팀원별 로그인"
             )
             collector = Prometheus("otel-collector :4317/4318\n1Gi cap · limiter\ntraces 100%")
-            tempo = Tempo("tempo\n7d · PVC 50Gi · 2Gi cap")
+            tempo = Tempo("tempo\n7d · PVC 50Gi · 3Gi cap")
             loki = Loki("loki")
             prom = Prometheus("prometheus + alertmanager\n실제 scrape target만\n같은-node 소실은 감지 못함")
             graf = Grafana("grafana\n익명·회원가입 off\n팀원별 Viewer 계정")
